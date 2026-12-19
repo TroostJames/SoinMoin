@@ -17,9 +17,11 @@
     { id: 4, label: 'VENUS',   color: '#ffe048', bg: '#684010' },
     { id: 5, label: 'OCEAN',   color: '#40f0ff', bg: '#0c4868' }
   ];
-  var TAB_W = 48, TAB_H = 16, TAB_GAP = 2;
+  var TAB_W = 48, TAB_H = 14, TAB_GAP = 2;
   var TAB_X0 = Math.round((G.W - (WORLDS.length * TAB_W + (WORLDS.length - 1) * TAB_GAP)) / 2);
-  var TAB_Y = 198;
+  var TAB_Y = 188;
+  var CRAZY_X = 56, CRAZY_Y = 207, CRAZY_W = 144, CRAZY_H = 15;
+  var RAINBOW = ['#ff3868', '#ff9820', '#ffe838', '#40f080', '#38d8ff', '#a858ff'];
 
   function drawHeroBox(ctx, i, x, y) {
     ctx.fillStyle = '#f8d830'; ctx.fillRect(x, y, 32, 32);
@@ -47,21 +49,32 @@
   G.scenes.register('title', {
     enter: function () {
       if (G.game && G.game.clearSession) G.game.clearSession();
+      if (G.touch && G.touch.reset) G.touch.reset();
       this.sel = HEROES.indexOf(G.game.hero);
       if (this.sel < 0) this.sel = 0;
       this.worldIdx = 0;
+      this.crazyFocus = false;
       this.t = 0;
       var self = this;
       this._onPointer = function (e) {
         if (G.scenes.current !== self || G.scenes.currentName !== 'title') return;
         var pt = canvasPoint(e);
         if (!pt) return;
+        // Tap/click the glowing CRAZY LAND button -> jump right in!
+        if (pt.y >= CRAZY_Y - 2 && pt.y <= CRAZY_Y + CRAZY_H + 2 && pt.x >= CRAZY_X - 4 && pt.x <= CRAZY_X + CRAZY_W + 4) {
+          if (G.audio && G.audio.unlock) G.audio.unlock();
+          G.audio.sfx('confirm');
+          G.game.hero = HEROES[self.sel];
+          G.scenes.go('crazyland');
+          return;
+        }
         // Click/tap a world tab
         if (pt.y >= TAB_Y - 2 && pt.y <= TAB_Y + TAB_H + 2) {
           for (var i = 0; i < WORLDS.length; i++) {
             var tx = TAB_X0 + i * (TAB_W + TAB_GAP);
             if (pt.x >= tx && pt.x <= tx + TAB_W) {
               self.worldIdx = i;
+              self.crazyFocus = false;
               if (G.audio && G.audio.unlock) G.audio.unlock();
               G.audio.sfx('select');
               return;
@@ -69,7 +82,7 @@
           }
         }
         // Click/tap directly on Soin or Moin
-        if (pt.y >= 104 && pt.y <= 180) {
+        if (pt.y >= 104 && pt.y <= 178) {
           var hi = pt.x < G.W / 2 ? 0 : 1;
           self.sel = hi;
           if (G.audio && G.audio.unlock) G.audio.unlock();
@@ -88,22 +101,39 @@
       this.t += dt;
       if (G.input.pressed('left') || G.input.pressed('right')) { this.sel = 1 - this.sel; G.audio.sfx('select'); }
       if (G.input.pressed('down') || G.input.pressed('power')) {
-        this.worldIdx = (this.worldIdx + 1) % WORLDS.length;
+        if (this.crazyFocus) { this.crazyFocus = false; this.worldIdx = 0; }
+        else if (this.worldIdx === WORLDS.length - 1) this.crazyFocus = true;
+        else this.worldIdx++;
         G.audio.sfx('select');
       }
       if (G.input.pressed('up')) {
-        this.worldIdx = (this.worldIdx + WORLDS.length - 1) % WORLDS.length;
+        if (this.crazyFocus) { this.crazyFocus = false; this.worldIdx = WORLDS.length - 1; }
+        else if (this.worldIdx === 0) this.crazyFocus = true;
+        else this.worldIdx--;
         G.audio.sfx('select');
       }
       if (G.input.anyPressed()) {
         G.audio.sfx('confirm');
-        G.game.newGame(HEROES[this.sel], WORLDS[this.worldIdx].id);
+        if (this.crazyFocus) {
+          G.game.hero = HEROES[this.sel];
+          G.scenes.go('crazyland');
+        } else {
+          G.game.newGame(HEROES[this.sel], WORLDS[this.worldIdx].id);
+        }
       }
     },
     draw: function (ctx) {
       var w = WORLDS[this.worldIdx];
       // Subtle themed sky tint behind title depending on selected starting world
-      if (w.id === 2) {
+      if (this.crazyFocus) {
+        var cg = ctx.createLinearGradient(0, 0, 0, G.H);
+        cg.addColorStop(0, '#14042e'); cg.addColorStop(0.55, '#581078'); cg.addColorStop(1, '#ff3898');
+        ctx.fillStyle = cg; ctx.fillRect(0, 0, G.W, G.H);
+        for (var ki = 0; ki < 30; ki++) {
+          ctx.fillStyle = RAINBOW[(ki + Math.floor(this.t * 8)) % RAINBOW.length];
+          ctx.fillRect((ki * 53 + 9) % G.W, (ki * 29 + 5) % 180, 2, 2);
+        }
+      } else if (w.id === 2) {
         ctx.fillStyle = '#080c28'; ctx.fillRect(0, 0, G.W, G.H);
         for (var si = 0; si < 32; si++) {
           if (Math.sin(this.t * 3 + si) < -0.5) continue;
@@ -168,32 +198,40 @@
       G.text(ctx, 'OH NO TOOK OIN! GO SAVE HER!', G.W / 2, 74, '#fff', { align: 'center', shadow: '#000' });
 
       for (var i = 0; i < 2; i++) {
-        var cx = 80 + i * 96, y = 156;
+        var cx = 80 + i * 96, y = 152;
         var picked = this.sel === i;
         var hop = picked ? -Math.abs(Math.round(Math.sin(this.t * 6) * 4)) : 0;
         var name = HEROES[i];
         var ok = G.sprites.draw(ctx, name + (picked ? '.walk' : '.stand'), cx - 24, y - 48 + hop, { scale: 3, frame: Math.floor(this.t * 6) % 2 });
         if (!ok) ok = G.sprites.draw(ctx, name + '.stand', cx - 24, y - 48 + hop, { scale: 3 });
         if (!ok) drawHeroBox(ctx, i, cx - 16, y - 32 + hop);
-        G.text(ctx, name.toUpperCase(), cx, 162, picked ? '#fff' : '#b0b0b0', { align: 'center', shadow: '#000' });
-        if (picked && Math.floor(this.t * 3) % 2 === 0) G.text(ctx, '>', cx - 34, 162, '#fff', { shadow: '#000' });
+        G.text(ctx, name.toUpperCase(), cx, 158, picked ? '#fff' : '#b0b0b0', { align: 'center', shadow: '#000' });
+        if (picked && Math.floor(this.t * 3) % 2 === 0) G.text(ctx, '>', cx - 34, 158, '#fff', { shadow: '#000' });
       }
 
       // World selector bar
-      G.text(ctx, 'START WORLD', G.W / 2, 187, '#f8d830', { align: 'center', shadow: '#000' });
+      G.text(ctx, 'START WORLD', G.W / 2, 177, '#f8d830', { align: 'center', shadow: '#000' });
       for (var wi = 0; wi < WORLDS.length; wi++) {
         var wd = WORLDS[wi];
         var tx = TAB_X0 + wi * (TAB_W + TAB_GAP);
-        var active = wi === this.worldIdx;
+        var active = !this.crazyFocus && wi === this.worldIdx;
         ctx.fillStyle = active ? wd.color : '#000';
         ctx.fillRect(tx - 1, TAB_Y - 1, TAB_W + 2, TAB_H + 2);
         ctx.fillStyle = active ? wd.bg : '#1c1c28';
         ctx.fillRect(tx, TAB_Y, TAB_W, TAB_H);
-        G.text(ctx, wd.label, tx + TAB_W / 2, TAB_Y + 5, active ? '#fff' : '#909098', { align: 'center', shadow: '#000' });
+        G.text(ctx, wd.label, tx + TAB_W / 2, TAB_Y + 4, active ? '#fff' : '#909098', { align: 'center', shadow: '#000' });
       }
 
-      G.text(ctx, G.input.touch ? 'POWER=WORLD   JUMP=START' : 'UP/DOWN=WORLD  ENTER=START', G.W / 2 - 6, 224, '#fff', { align: 'center', shadow: '#000' });
-      G.text(ctx, 'V5', G.W - 5, G.H - 12, '#f8d830', { align: 'right', shadow: '#000' });
+      // Glowing rainbow CRAZY LAND button!
+      var rCol = RAINBOW[Math.floor(this.t * 8) % RAINBOW.length];
+      ctx.fillStyle = this.crazyFocus ? '#fff' : rCol;
+      ctx.fillRect(CRAZY_X - 2, CRAZY_Y - 2, CRAZY_W + 4, CRAZY_H + 4);
+      ctx.fillStyle = this.crazyFocus ? '#601090' : '#240840';
+      ctx.fillRect(CRAZY_X, CRAZY_Y, CRAZY_W, CRAZY_H);
+      G.text(ctx, '* CRAZY LAND! *', G.W / 2, CRAZY_Y + 4, this.crazyFocus ? '#ffe840' : rCol, { align: 'center', shadow: '#000' });
+
+      G.text(ctx, G.input.touch ? 'TAP WORLD OR CRAZY LAND!' : 'UP/DOWN=WORLD  ENTER=START', G.W / 2 - 6, 228, '#fff', { align: 'center', shadow: '#000' });
+      G.text(ctx, 'V6', G.W - 5, G.H - 12, '#f8d830', { align: 'right', shadow: '#000' });
     }
   });
 })();

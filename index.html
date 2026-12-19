@@ -43,6 +43,34 @@
     #touch [data-action="bigger"]  { left: calc(148px + env(safe-area-inset-left)); }
     #touch [data-action="start"]   { right: auto; left: calc(216px + env(safe-area-inset-left)); }
   }
+  /* Crazy Land custom neon arcade touch layout */
+  body.crazy #touch div {
+    border-color: rgba(110, 245, 255, 0.9);
+    background: linear-gradient(145deg, rgba(160, 40, 255, 0.42), rgba(0, 210, 255, 0.28));
+    box-shadow: 0 0 12px rgba(255, 70, 220, 0.55), inset 0 0 8px rgba(255, 255, 255, 0.22);
+    font-size: calc(17px * var(--k, 1));
+    letter-spacing: 0.5px;
+  }
+  body.crazy #touch [data-action="jump"] {
+    width: calc(108px * var(--k, 1)); height: calc(108px * var(--k, 1));
+    border-color: #ffe840;
+    background: linear-gradient(145deg, rgba(255, 80, 180, 0.52), rgba(255, 200, 40, 0.42));
+    box-shadow: 0 0 16px rgba(255, 210, 40, 0.72);
+  }
+  body.crazy #touch [data-action="power"] {
+    bottom: calc(144px * var(--k, 1) + env(safe-area-inset-bottom));
+    right: calc(20px * var(--k, 1) + env(safe-area-inset-right));
+    border-color: #40ff90;
+    background: linear-gradient(145deg, rgba(20, 220, 160, 0.48), rgba(40, 140, 255, 0.42));
+  }
+  body.crazy #touch [data-action="sword"] {
+    right: calc(136px * var(--k, 1) + env(safe-area-inset-right));
+    border-color: #ff60c8;
+  }
+  body.crazy #touch div.on {
+    background: linear-gradient(145deg, rgba(255, 240, 80, 0.92), rgba(255, 80, 220, 0.88));
+    transform: scale(0.95);
+  }
 </style>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
@@ -145,6 +173,7 @@
 <script src="js/screens/hud.js"></script>
 <script src="js/screens/gameover.js"></script>
 <script src="js/screens/victory.js"></script>
+<script src="js/screens/crazyland.js"></script>
 
 <!-- 8. START (integrator) - must be last -->
 <script src="js/core/main.js"></script>

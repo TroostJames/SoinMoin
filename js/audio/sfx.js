@@ -165,4 +165,37 @@
     noise(bus, { type: 'bandpass', f0: 1400, f1: 350, t: t, dur: 0.75, vol: 0.42 });
     tone(bus, { wave: 'sine', f0: 240, f1: 80, t: t, dur: 0.35, vol: 0.22, hold: 0.4 });
   });
+
+  add('flip', function (bus, t) {
+    tone(bus, { wave: 'tri', f0: 220, f1: 880, t: t, dur: 0.14, vol: 0.22, hold: 0.55 });
+    tone(bus, { duty: 0.125, f0: 440, f1: 1120, t: t + 0.02, dur: 0.11, vol: 0.09, hold: 0.4 });
+  });
+
+  add('bumper', function (bus, t) {
+    tone(bus, { wave: 'sine', f0: 320, f1: 980, t: t, dur: 0.13, vol: 0.26, hold: 0.45 });
+    tone(bus, { duty: 0.5, f0: 660, f1: 1320, t: t + 0.03, dur: 0.1, vol: 0.13, hold: 0.4 });
+  });
+
+  add('ring', function (bus, t) {
+    run(bus, t, [587, 880, 1175, 1760], 0.04, { duty: 0.25, vol: 0.15, dur: 0.12, hold: 0.7 });
+  });
+
+  add('star', function (bus, t) {
+    run(bus, t, [784, 1047, 1319], 0.032, { duty: 0.5, vol: 0.13, dur: 0.08, hold: 0.65 });
+  });
+
+  add('fliptrick', function (bus, t) {
+    run(bus, t, [523, 659, 784, 1047, 1568], 0.04, { duty: 0.25, vol: 0.15, dur: 0.1, hold: 0.7 });
+  });
+
+  add('megabomb', function (bus, t) {
+    noise(bus, { type: 'lowpass', f0: 4200, f1: 80, t: t, dur: 0.9, vol: 0.48 });
+    tone(bus, { wave: 'saw', f0: 920, f1: 55, t: t, dur: 0.75, vol: 0.16, hold: 0.45 });
+    run(bus, t + 0.08, [523, 784, 1047, 1319, 1568], 0.05, { duty: 0.5, vol: 0.12, dur: 0.14, hold: 0.6 });
+  });
+
+  add('confetti', function (bus, t) {
+    noise(bus, { type: 'highpass', f0: 1400, t: t, dur: 0.18, vol: 0.24 });
+    run(bus, t, [659, 880, 1047, 1319], 0.045, { duty: 0.5, vol: 0.14, dur: 0.11, hold: 0.65 });
+  });
 })();

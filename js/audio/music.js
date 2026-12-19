@@ -315,6 +315,40 @@
     { wave: 'noise', vol: 0.03, notes: repeat('K 4, H 4, H 4, H 4', 8) }
   ] });
 
+  // ================================================================= CRAZY LAND  (hyper-fun synthwave arcade)
+  var czProg = 'C G Am F C G Dm G';
+  G.synth.addSong('crazy', { bpm: 156, tracks: [
+    { wave: 'pulse', duty: 0.5, vol: 0.16, gate: 0.85, notes: [
+      'E5 8, G5 8, C6 8, G5 8, E6 8, D6 8, C6 4',
+      'D5 8, G5 8, B5 8, G5 8, D6 8, B5 8, G5 4',
+      'C5 8, E5 8, A5 8, E5 8, C6 8, B5 8, A5 4',
+      'F5 8, A5 8, C6 8, A5 8, F5 4, C6 4',
+      'G5 8, C6 8, E6 8, C6 8, G6 8, E6 8, C6 4',
+      'B5 8, D6 8, G6 8, D6 8, B5 4, G5 4',
+      'A5 8, F5 8, D5 8, F5 8, A5 8, C6 8, D6 4',
+      'B5 8, G5 8, D5 8, G5 8, G6 4, R 4' ].join(', ') },
+    { wave: 'pulse', duty: 0.125, vol: 0.09, gate: 0.55, notes: stabs(czProg) },
+    { wave: 'tri', vol: 0.34, gate: 0.85, notes: bounceBass(czProg) },
+    { wave: 'noise', vol: 0.07, notes: [BEAT, BEAT, BEAT, FILL, BEAT, BEAT, BEAT, FILL].join(', ') }
+  ] });
+
+  // ================================================================= CRAZY BOSS  (funky DJ Oh No disco battle!)
+  var cbProg = 'Em C D Bm Em C A Bm';
+  G.synth.addSong('crazyboss', { bpm: 162, tracks: [
+    { wave: 'pulse', duty: 0.25, vol: 0.17, gate: 0.8, notes: [
+      'E5 8, E5 8, G5 8, A5 8, B5 8, A5 8, G5 8, E5 8',
+      'C5 8, E5 8, G5 8, C6 8, B5 4, G5 4',
+      'D5 8, F#5 8, A5 8, D6 8, C6 8, B5 8, A5 4',
+      'B5 8, F#5 8, D5 8, F#5 8, B5 4, R 4',
+      'G5 8, E5 8, B5 8, E5 8, E6 8, D6 8, B5 8, G5 8',
+      'C6 8, G5 8, E5 8, G5 8, C6 8, D6 8, E6 4',
+      'C#5 8, E5 8, A5 8, C#6 8, B5 4, A5 4',
+      'F#5 8, B5 8, D6 8, F#6 8, B5 4, R 4' ].join(', ') },
+    { wave: 'pulse', duty: 0.125, vol: 0.09, gate: 0.5, notes: stabs(cbProg) },
+    { wave: 'tri', vol: 0.36, gate: 0.85, notes: bounceBass(cbProg) },
+    { wave: 'noise', vol: 0.08, notes: [BEAT, BEAT, BEAT, FILL, BEAT, BEAT, BEAT, FILL].join(', ') }
+  ] });
+
   // ================================================================= JINGLES (play once)
   G.synth.addSong('levelclear', { bpm: 150, loop: false, tracks: [
     { wave: 'pulse', duty: 0.5, vol: 0.17, gate: 0.9, notes:

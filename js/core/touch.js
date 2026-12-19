@@ -106,6 +106,22 @@
   });
   document.addEventListener('contextmenu', function (e) { if (G.input.touch) e.preventDefault(); });
 
+  // Custom button labels/layout API (used by Crazy Land to adapt controls per stage).
+  var DEFAULT_LABELS = { left: '\u25c0\ufe0e', right: '\u25b6\ufe0e', jump: 'JUMP', sword: 'SWORD', power: 'POWER' };
+  G.touch = {
+    setMode: function (crazyOn, labels) {
+      if (crazyOn) document.body.classList.add('crazy');
+      else document.body.classList.remove('crazy');
+      var map = labels || DEFAULT_LABELS;
+      Object.keys(DEFAULT_LABELS).forEach(function (act) {
+        var el = root ? root.querySelector('[data-action="' + act + '"]') : null;
+        if (el) el.textContent = map[act] || DEFAULT_LABELS[act];
+      });
+      applySize();
+    },
+    reset: function () { G.touch.setMode(false, DEFAULT_LABELS); }
+  };
+
   if (!root) return;
   if (G.params.touch ||(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) show();
 })();
