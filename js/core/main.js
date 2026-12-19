@@ -33,7 +33,6 @@
   var acc = 0, last = performance.now();
 
   function step() {
-    G.input.poll();
     G.scenes.update(STEP);
     G.input.endStep();
   }

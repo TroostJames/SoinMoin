@@ -8,10 +8,9 @@
 <title>Soin &amp; Moin Adventures</title>
 <style>
   /* On-screen buttons (js/core/touch.js). Hidden unless body has class "touch". */
-  body { touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  body { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #touch { display: none; }
   body.touch #touch { display: block; }
-  body.touch.pad-active #touch { display: none; }
   #touch div {
     position: fixed; display: flex; align-items: center; justify-content: center;
     width: calc(96px * var(--k, 1)); height: calc(96px * var(--k, 1)); border-radius: 50%; box-sizing: border-box;
@@ -48,11 +47,11 @@
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body { display: flex; align-items: center; justify-content: center; }
-  canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; outline: none; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
 </style>
 </head>
 <body>
-<canvas id="game" width="256" height="240" tabindex="0"></canvas>
+<canvas id="game" width="256" height="240"></canvas>
 
 <div id="touch">
   <div data-action="left">&#9664;&#xFE0E;</div>
@@ -76,7 +75,6 @@
 <script src="js/core/font.js"></script>
 <script src="js/core/input.js"></script>
 <script src="js/core/touch.js"></script>
-<script src="js/core/gamepad.js"></script>
 <script src="js/core/sprites.js"></script>
 <script src="js/core/audio.js"></script>
 <script src="js/core/tiles.js"></script>

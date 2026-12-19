@@ -168,12 +168,121 @@
     }
 
     // ---------- loop ----------
-    update(dt) {
-      if (this.state === 'play' && G.input.pressed('start')) {
-        this.paused = !this.paused;
-        G.audio.sfx('pause');
+    openPause() {
+      this.paused = true;
+      this.pauseSel = 0;
+      this.pauseConfirm = null;
+      this.pauseConfirmSel = 1; // default to NO so accidental taps stay safe
+      G.audio.sfx('pause');
+    }
+
+    closePause() {
+      this.paused = false;
+      this.pauseConfirm = null;
+      G.audio.sfx('pause');
+    }
+
+    activatePauseOption(idx) {
+      if (idx === 0) {
+        this.closePause();
+      } else if (idx === 1) {
+        this.pauseConfirm = 'map';
+        this.pauseConfirmSel = 1; // default NO
+        G.audio.sfx('select');
+      } else if (idx === 2) {
+        this.pauseConfirm = 'title';
+        this.pauseConfirmSel = 1; // default NO
+        G.audio.sfx('select');
       }
-      if (this.paused) return;
+    }
+
+    confirmPauseExit(yes) {
+      if (!yes) {
+        this.pauseConfirm = null;
+        G.audio.sfx('select');
+        return;
+      }
+      var target = this.pauseConfirm;
+      this.paused = false;
+      this.pauseConfirm = null;
+      G.audio.sfx('confirm');
+      if (target === 'map') {
+        G.game.checkpoint = null;
+        var sel = Math.max(0, G.levels.order.indexOf(String(this.id)));
+        G.game.saveSession('map', { sel: sel });
+        G.scenes.go('map', { sel: sel });
+      } else if (target === 'title') {
+        G.scenes.go('title');
+      }
+    }
+
+    handlePauseTap(px, py) {
+      if (!this.paused) return false;
+      if (this.pauseConfirm) {
+        // YES button: x 66..122, y 122..148; NO button: x 134..190, y 122..148
+        if (py >= 118 && py <= 152) {
+          if (px >= 62 && px <= 126) { this.confirmPauseExit(true); return true; }
+          if (px >= 130 && px <= 194) { this.confirmPauseExit(false); return true; }
+        }
+        return false;
+      }
+      // Menu rows: x 56..200, y 98..116 / 118..136 / 138..156
+      if (px >= 50 && px <= 206) {
+        if (py >= 98 && py <= 116) { this.pauseSel = 0; this.activatePauseOption(0); return true; }
+        if (py >= 118 && py <= 136) { this.pauseSel = 1; this.activatePauseOption(1); return true; }
+        if (py >= 138 && py <= 156) { this.pauseSel = 2; this.activatePauseOption(2); return true; }
+      }
+      return false;
+    }
+
+    updatePause() {
+      if (this.pauseConfirm) {
+        if (G.input.pressed('left') || G.input.pressed('right') ||
+            G.input.pressed('up') || G.input.pressed('down') ||
+            G.input.pressed('power')) {
+          this.pauseConfirmSel = 1 - this.pauseConfirmSel;
+          G.audio.sfx('select');
+          return;
+        }
+        if (G.input.pressed('start')) {
+          this.pauseConfirm = null;
+          G.audio.sfx('select');
+          return;
+        }
+        if (G.input.pressed('jump') || G.input.pressed('sword')) {
+          this.confirmPauseExit(this.pauseConfirmSel === 0);
+          return;
+        }
+        return;
+      }
+      if (G.input.pressed('start')) {
+        this.closePause();
+        return;
+      }
+      if (G.input.pressed('up')) {
+        this.pauseSel = (this.pauseSel + 2) % 3;
+        G.audio.sfx('select');
+        return;
+      }
+      if (G.input.pressed('down') || G.input.pressed('power')) {
+        this.pauseSel = (this.pauseSel + 1) % 3;
+        G.audio.sfx('select');
+        return;
+      }
+      if (G.input.pressed('jump') || G.input.pressed('sword')) {
+        this.activatePauseOption(this.pauseSel);
+      }
+    }
+
+    update(dt) {
+      if (this.paused) {
+        this.updatePause();
+        return;
+      }
+      if (this.state === 'play' && G.input.pressed('start')) {
+        this.openPause();
+        return;
+      }
       this.time += dt;
       this.map.update(dt);
 
@@ -215,6 +324,46 @@
       }
     }
 
+    drawPause(ctx) {
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, G.W, G.H);
+      // Retro bordered dialog box
+      ctx.fillStyle = '#000'; ctx.fillRect(46, 62, 164, 114);
+      ctx.fillStyle = '#f8d830'; ctx.fillRect(48, 64, 160, 110);
+      ctx.fillStyle = '#141830'; ctx.fillRect(50, 66, 156, 106);
+
+      if (this.pauseConfirm) {
+        var destLabel = this.pauseConfirm === 'map' ? 'GO TO OVERWORLD?' : 'GO TO TITLE?';
+        G.text(ctx, destLabel, G.W / 2, 78, '#f8d830', { align: 'center', shadow: '#000' });
+        G.text(ctx, 'ARE YOU SURE?', G.W / 2, 98, '#fff', { align: 'center', shadow: '#000' });
+
+        var yesOn = this.pauseConfirmSel === 0;
+        ctx.fillStyle = yesOn ? '#ff6040' : '#000'; ctx.fillRect(66, 122, 56, 26);
+        ctx.fillStyle = yesOn ? '#681c18' : '#242840'; ctx.fillRect(68, 124, 52, 22);
+        G.text(ctx, 'YES', 94, 131, yesOn ? '#fff' : '#b0b4c8', { align: 'center', shadow: '#000' });
+
+        var noOn = this.pauseConfirmSel === 1;
+        ctx.fillStyle = noOn ? '#60ff80' : '#000'; ctx.fillRect(134, 122, 56, 26);
+        ctx.fillStyle = noOn ? '#144828' : '#242840'; ctx.fillRect(136, 124, 52, 22);
+        G.text(ctx, 'NO', 162, 131, noOn ? '#fff' : '#b0b4c8', { align: 'center', shadow: '#000' });
+
+        G.text(ctx, 'TAP OR JUMP=OK', G.W / 2, 158, '#a0a8c0', { align: 'center' });
+        return;
+      }
+
+      G.text(ctx, 'PAUSED', G.W / 2, 74, '#f8d830', { align: 'center', scale: 2, shadow: '#000' });
+      var items = ['RESUME', 'OVERWORLD', 'TITLE SCREEN'];
+      for (var i = 0; i < items.length; i++) {
+        var ry = 99 + i * 20;
+        var active = this.pauseSel === i;
+        if (active) {
+          ctx.fillStyle = '#2c3c78'; ctx.fillRect(58, ry, 140, 17);
+          G.text(ctx, '>', 63, ry + 5, '#f8d830', { shadow: '#000' });
+        }
+        G.text(ctx, items[i], G.W / 2, ry + 5, active ? '#fff' : '#b0b4c8', { align: 'center', shadow: '#000' });
+      }
+      G.text(ctx, 'TAP OR JUMP=OK', G.W / 2, 160, '#a0a8c0', { align: 'center' });
+    }
+
     draw(ctx) {
       var cam = this.camera;
       ctx.fillStyle = this.data.bg;
@@ -237,10 +386,7 @@
       if (G.hud && G.hud.draw) G.util.safe('hud.draw', G.hud.draw, G.hud, [ctx, this]);
       else G.text(ctx, G.game.hero + '  @x' + G.game.lives, 8, 8, '#fff', { shadow: '#000' });
 
-      if (this.paused) {
-        ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, G.W, G.H);
-        G.text(ctx, 'PAUSED', G.W / 2, 110, '#fff', { align: 'center', scale: 2 });
-      }
+      if (this.paused) this.drawPause(ctx);
     }
   };
 
@@ -256,10 +402,27 @@
         G.scenes.go('map');
         return;
       }
+      this._onPointer = function (e) {
+        if (!G.level || !G.level.paused) return;
+        var canvas = document.getElementById('game');
+        if (!canvas) return;
+        var r = canvas.getBoundingClientRect();
+        var cx = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+        var cy = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+        var px = (cx - r.left) * G.W / r.width;
+        var py = (cy - r.top) * G.H / r.height;
+        G.level.handlePauseTap(px, py);
+      };
+      var cv = document.getElementById('game');
+      if (cv) cv.addEventListener('pointerdown', this._onPointer);
       G.audio.playMusic(G.level.data.music);
       G.events.emit('levelStart', { id: params.id });
     },
-    exit: function () { G.level = null; },
+    exit: function () {
+      var cv = document.getElementById('game');
+      if (cv && this._onPointer) cv.removeEventListener('pointerdown', this._onPointer);
+      G.level = null;
+    },
     update: function (dt) { if (G.level) G.level.update(dt); },
     draw: function (ctx) { if (G.level) G.level.draw(ctx); }
   });
