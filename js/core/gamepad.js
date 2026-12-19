@@ -46,10 +46,23 @@
     if (Math.abs(v - 0.429) < tol || Math.abs(v - 0.714) < tol || Math.abs(v - 1.0) < tol) out.left = true;
   }
 
+  // Filter out bogus non-controller devices that Android / Fire OS can expose
+  // when a USB charger, dock, or headset is plugged in.
+  var REAL_PAD_RE = /8bitdo|2dc8|gamepad|controller|joystick|xbox|dualshock|dualsense|switch|joy-?con|pro con|snes|nes|genesis|saturn|057e|045e|054c/i;
+  var BOGUS_DEV_RE = /accelerometer|gyro|magnetometer|light sensor|power button|gpio|charger|battery|audio|headset|touchscreen|pen|stylus|keyboard|mouse/i;
+
+  function isValidGamepad(gp) {
+    if (!gp || gp.connected === false) return false;
+    if (!gp.buttons || typeof gp.buttons.length !== 'number' || gp.buttons.length < 4) return false;
+    var id = String(gp.id || '');
+    if (id && BOGUS_DEV_RE.test(id) && !REAL_PAD_RE.test(id)) return false;
+    return true;
+  }
+
   function isEightBitDoAndroid(gp) {
     if (gp.mapping === 'standard') return false;
     var id = String(gp.id || '');
-    return gp.buttons.length >= 12 &&
+    return gp.buttons && gp.buttons.length >= 12 &&
       /8bitdo|2dc8/i.test(id) &&
       !/switch|pro controller|joy-?con|057e/i.test(id);
   }
@@ -124,7 +137,7 @@
     var first = null, count = 0;
     for (var i = 0; i < pads.length; i++) {
       var gp = pads[i];
-      if (gp && gp.connected !== false) {
+      if (isValidGamepad(gp)) {
         count++;
         if (!first) first = gp;
       }
@@ -152,7 +165,9 @@
     var next = { left: false, right: false, up: false, down: false, jump: false, sword: false, power: false, start: false, mute: false };
     for (var i = 0; i < pads.length; i++) {
       var gp = pads[i];
-      if (gp && gp.connected !== false) readGamepad(gp, next);
+      if (!isValidGamepad(gp)) continue;
+      // Guard each device read so a glitchy device after charger plug-in can't stall the loop.
+      try { readGamepad(gp, next); } catch (e) { /* skip broken slot */ }
     }
 
     var anyActive = false;
@@ -174,11 +189,24 @@
     }
   }
 
+  // Re-sync cleanly after charger plug-in flashes, tab restores, or focus changes.
+  function resync(shouldFocus) {
+    if (shouldFocus && G.input.refocus) G.input.refocus();
+    G.input.releaseSource('pad');
+    prev = {};
+    prevMute = false;
+    poll();
+  }
+
   window.addEventListener('gamepadconnected', function (e) {
+    var gp = e && e.gamepad;
+    if (gp && !isValidGamepad(gp)) return;
+    if (G.input.refocus) G.input.refocus();
     G.input.gamepad = true;
-    G.input.gamepadName = (e && e.gamepad && e.gamepad.id) ? String(e.gamepad.id) : 'Controller';
+    G.input.gamepadName = (gp && gp.id) ? String(gp.id) : 'Controller';
     setPadActive(true);
     if (G.audio && G.audio.unlock) G.audio.unlock();
+    poll();
   });
 
   window.addEventListener('gamepaddisconnected', function () {
@@ -189,8 +217,13 @@
   });
 
   window.addEventListener('blur', function () { prev = {}; prevMute = false; });
+  window.addEventListener('focus', function () { resync(false); });
+  window.addEventListener('pageshow', function () { resync(true); });
+  window.addEventListener('resize', function () { poll(); });
+  window.addEventListener('orientationchange', function () { resync(true); });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { prev = {}; prevMute = false; }
+    else resync(true);
   });
 
   G.input.addPoller(poll);

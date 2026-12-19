@@ -93,6 +93,8 @@
         document.body.classList.remove('pad-active');
       }
     }
+    if (G.input.refocus) G.input.refocus();
+    if (G.input.poll) G.input.poll();
     unlock();
     if (!G.input.touch) return;
     fingers[e.pointerId] = null;

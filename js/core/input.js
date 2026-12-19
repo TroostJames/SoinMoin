@@ -136,9 +136,18 @@
     held = {};
   }
 
+  function refocus() {
+    try { if (typeof window.focus === 'function') window.focus(); } catch (e) { /* ignore */ }
+    try {
+      var c = document.getElementById('game');
+      if (c && typeof c.focus === 'function') c.focus({ preventScroll: true });
+    } catch (e) { /* ignore */ }
+  }
+
   window.addEventListener('blur', clearAllHeld);
+  window.addEventListener('pageshow', function () { clearAllHeld(); refocus(); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) clearAllHeld(); });
-  window.addEventListener('mousedown', function () { if (G.audio && G.audio.unlock) G.audio.unlock(); });
+  window.addEventListener('mousedown', function () { refocus(); if (G.audio && G.audio.unlock) G.audio.unlock(); });
 
   G.input = {
     KEYMAP: KEYMAP,
@@ -151,9 +160,12 @@
     pressFrom: pressFrom,
     releaseFrom: releaseFrom,
     releaseSource: releaseSource,
+    refocus: refocus,
     addPoller: function (fn) { if (typeof fn === 'function') pollFns.push(fn); },
     poll: function () {
-      for (var i = 0; i < pollFns.length; i++) pollFns[i]();
+      for (var i = 0; i < pollFns.length; i++) {
+        try { pollFns[i](); } catch (e) { /* never let a poller error stop the game loop */ }
+      }
     },
     down: function (a) { return !!held[a]; },
     pressed: function (a) { return !!pressed[a]; },

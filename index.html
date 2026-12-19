@@ -48,11 +48,11 @@
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body { display: flex; align-items: center; justify-content: center; }
-  canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; outline: none; }
 </style>
 </head>
 <body>
-<canvas id="game" width="256" height="240"></canvas>
+<canvas id="game" width="256" height="240" tabindex="0"></canvas>
 
 <div id="touch">
   <div data-action="left">&#9664;&#xFE0E;</div>
