@@ -247,6 +247,23 @@
     { wave: 'noise', vol: 0.06, notes: [BEAT, BEAT, BEAT, BEAT, BEAT, BEAT, BEAT, FILL].join(', ') }
   ] });
 
+  // ================================================================= VOLCANO  (fiery, energetic)
+  var voProg = 'Dm Bb C A Dm Gm Bb A';
+  G.synth.addSong('volcano', { bpm: 146, tracks: [
+    { wave: 'pulse', duty: 0.125, vol: 0.16, gate: 0.85, notes: [
+      'D5 8, F5 8, A5 8, F5 8, D5 4, A4 4',
+      'Bb4 8, D5 8, F5 8, D5 8, G5 4, F5 4',
+      'E5 8, G5 8, C6 8, G5 8, E5 4, C5 4',
+      'C#5 8, E5 8, A5 8, E5 8, C#5 4, A4 4',
+      'D5 8, A5 8, F5 8, D5 8, F5 4, A5 4',
+      'G5 8, Bb5 8, D6 8, Bb5 8, G5 4, D5 4',
+      'F5 8, D5 8, Bb4 8, D5 8, F5 4, Bb5 4',
+      'A5 4, E5 4, C#5 4, R 4' ].join(', ') },
+    { wave: 'pulse', duty: 0.25, vol: 0.08, gate: 0.5, notes: stabs(voProg) },
+    { wave: 'tri', vol: 0.34, gate: 0.85, notes: bounceBass(voProg) },
+    { wave: 'noise', vol: 0.07, notes: [BEAT, BEAT, BEAT, FILL, BEAT, BEAT, BEAT, FILL].join(', ') }
+  ] });
+
   // ================================================================= JINGLES (play once)
   G.synth.addSong('levelclear', { bpm: 150, loop: false, tracks: [
     { wave: 'pulse', duty: 0.5, vol: 0.17, gate: 0.9, notes:

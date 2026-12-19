@@ -89,8 +89,36 @@
     }
   }
 
+  class LaserShot extends Shot {
+    constructor(props) {
+      super(props);
+      this.w = 16; this.h = 6;
+      this.vx = 300 * this.dir;
+      this.hit = [];
+      this.life = 1.2;
+    }
+    move() {
+      if (this.hitsWall()) { this.remove = true; return; }
+      var self = this;
+      G.level.enemies().forEach(function (e) {
+        if (self.remove || self.hit.indexOf(e) >= 0 || !self.overlaps(e)) return;
+        self.hit.push(e);
+        if (e.hitBy('laser', self)) G.audio.sfx('hit');
+        if (e.isBoss) self.remove = true;
+      });
+    }
+    draw(ctx, cam) {
+      var frame = G.sprites.frameAt('shot.laser', this.age, 14);
+      if (this.drawSprite(ctx, cam, 'shot.laser', { frame: frame, flipX: this.dir < 0 })) return;
+      var x = Math.round(this.x) - cam.ox, y = Math.round(this.y) - cam.oy;
+      ctx.fillStyle = '#38f8ff'; ctx.fillRect(x, y, this.w, this.h);
+      ctx.fillStyle = '#fcfcfc'; ctx.fillRect(x + 2, y + 2, this.w - 4, 2);
+    }
+  }
+
   G.entities.register('cloudshot', CloudShot);
   G.entities.register('destroyershot', DestroyerShot);
+  G.entities.register('lasershot', LaserShot);
 
   G.shots = {
     fire: function (kind, body) {
@@ -98,9 +126,11 @@
       var mine = G.level.entities.filter(function (e) { return e.type === type && e.owner === body && !e.remove; });
       if (mine.length >= MAX_SHOTS_PER_BODY) return false;
       var dir = body.facing || 1;
+      var w = kind === 'laser' ? 16 : 12;
+      var yOff = kind === 'laser' ? body.h / 2 - 3 : body.h / 2 - 5;
       var shot = G.level.spawn(type, {
-        x: dir > 0 ? body.x + body.w : body.x - 12,
-        y: body.y + body.h / 2 - 5,
+        x: dir > 0 ? body.x + body.w : body.x - w,
+        y: body.y + yOff,
         dir: dir, owner: body
       });
       if (shot && !body.isClone) G.audio.sfx(kind);

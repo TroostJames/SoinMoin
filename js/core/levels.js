@@ -28,18 +28,20 @@
 
   var THEME_MUSIC = {
     overworld: 'overworld', underground: 'underground', treetops: 'treetops', castle: 'castle',
-    space: 'space', station: 'space'
+    space: 'space', station: 'space',
+    volcano: 'volcano', magma: 'volcano'
   };
   var THEME_BG = {
     overworld: '#5c94fc', underground: '#000000', treetops: '#8cc8fc', castle: '#000000',
-    space: '#060818', station: '#0a0e22'
+    space: '#060818', station: '#0a0e22',
+    volcano: '#2a0c08', magma: '#160404'
   };
 
   var all = {};
 
   G.levels = {
-    // Story order shown on the Earth (1-4) and Space (5-8) maps.
-    order: ['1', '2', '3', '4', '5', '6', '7', '8'],
+    // Story order across Earth (1-4), Space (5-8), and Volcano (9-13).
+    order: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13'],
 
     register: function (id, data) {
       id = String(id);

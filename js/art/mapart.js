@@ -205,4 +205,66 @@
     rect(ctx, '#f8d830', 10, 28, 4, fl - 2);
     rect(ctx, '#fcfcfc', 11, 28, 2, Math.max(1, fl - 4));
   }, 2);
+
+  // ---- Volcano World icons (levels 9-13) ----
+  def('lavapad', 16, 16, function (ctx, f) {
+    disc(ctx, '#000', 8, 8, 7);
+    disc(ctx, '#882010', 8, 8, 6);
+    disc(ctx, f ? '#ff8820' : '#e83810', 8, 8, 4.2);
+    disc(ctx, '#ffe860', 8, 8, f ? 2.2 : 1.5);
+  }, 2);
+
+  def('level9', 16, 16, function (ctx) {                 // Crash Landing (crater + rocket tail!)
+    disc(ctx, BLACK, 8, 12, 7.5);
+    disc(ctx, '#582820', 8, 12, 6.5);
+    rect(ctx, '#ff6818', 3, 9, 10, 2);
+    // little red/white rocket tail sticking diagonally out of the crater
+    rect(ctx, BLACK, 6, 1, 5, 9);
+    rect(ctx, '#f0f4ff', 7, 2, 3, 7);
+    rect(ctx, '#e82020', 5, 1, 7, 2);
+    rect(ctx, '#ffd040', 8, 9, 3, 2);
+  });
+  def('level10', 16, 16, function (ctx) {                // Magma Caverns (glowing cave)
+    disc(ctx, BLACK, 8, 13, 8);
+    disc(ctx, '#482424', 8, 13, 7);
+    disc(ctx, '#ff5010', 8, 14, 4.5);
+    disc(ctx, '#ffd040', 8, 15, 2.5);
+    rect(ctx, '#281010', 0, 14, 16, 2);
+  });
+  def('level11', 16, 16, function (ctx) {                // Ember Ridge (smoking twin peaks)
+    for (var y = 3; y < 15; y++) {
+      var h = Math.round((y - 2) * 0.65);
+      rect(ctx, BLACK, 8 - h - 1, y, h * 2 + 2, 1);
+      rect(ctx, '#4c201c', 8 - h, y, h * 2, 1);
+    }
+    rect(ctx, '#ff5818', 6, 3, 4, 2); rect(ctx, '#ffd040', 7, 2, 2, 2);
+    rect(ctx, '#ff5818', 8, 5, 2, 6);
+  });
+  def('level12', 16, 16, function (ctx) {                // Obsidian Spire
+    rect(ctx, BLACK, 4, 2, 8, 14);
+    rect(ctx, '#2c1824', 5, 3, 6, 12);
+    rect(ctx, '#683044', 5, 3, 2, 12);
+    rect(ctx, '#ff7820', 7, 5, 2, 3);
+    rect(ctx, '#ffd040', 7, 1, 2, 2);
+    rect(ctx, '#ff4810', 2, 12, 3, 4); rect(ctx, '#ff4810', 11, 12, 3, 4);
+  });
+  def('level13', 32, 32, function (ctx) {                // Lava Core Fortress (32x32 boss citadel!)
+    function hornTower(x, top) {
+      rect(ctx, BLACK, x, top, 8, 30 - top);
+      rect(ctx, '#381818', x + 1, top + 1, 6, 28 - top);
+      rect(ctx, '#702820', x + 1, top + 1, 2, 28 - top);
+      rect(ctx, '#ff6818', x + 3, top + 3, 2, 5);
+      rect(ctx, '#ffd040', x + 2, top - 2, 4, 2);
+    }
+    hornTower(2, 6); hornTower(22, 6);
+    rect(ctx, BLACK, 8, 10, 16, 20);
+    rect(ctx, '#441818', 9, 11, 14, 18);
+    rect(ctx, '#882818', 9, 11, 14, 2);
+    // roaring lava crown + glowing magma gate
+    disc(ctx, BLACK, 16, 8, 6); disc(ctx, '#ff5010', 16, 8, 5); disc(ctx, '#ffe860', 16, 7, 2.5);
+    rect(ctx, BLACK, 11, 18, 10, 12);
+    rect(ctx, '#ff4810', 12, 19, 8, 11);
+    rect(ctx, '#ffd040', 14, 22, 4, 8);
+    rect(ctx, '#ff6818', 0, 29, 32, 3);
+  });
 })();

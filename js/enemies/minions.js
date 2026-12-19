@@ -65,4 +65,133 @@
     }
   }
   G.enemies.register('spikeno', SpikeNo);
+
+  // ----------------------------------------------------------------- Blorb (Space walker)
+  class Blorb extends G.Enemy {
+    constructor(props) {
+      super(props);
+      this.w = 14; this.h = 14;
+      this.facing = -1;
+      this.color = '#38d890';
+    }
+    think(dt) {
+      this.vx = 34 * this.facing;
+      this.applyGravity(dt);
+      this.moveAndCollide(dt);
+      if (this.hitWall) this.facing = -this.hitWall;
+    }
+  }
+  G.enemies.register('blorb', Blorb);
+
+  // ------------------------------------------------------------------- UFO (Space flyer)
+  class UFO extends FlapNo {
+    constructor(props) {
+      super(props);
+      this.color = '#a8c8f8';
+    }
+    draw(ctx, cam) {
+      var t = G.level ? G.level.time : 0;
+      var name = 'ufo.fly';
+      var o = { frame: G.sprites.frameAt(name, t, 8), flipX: this.facing > 0, flipY: !this.alive };
+      if (!this.drawSprite(ctx, cam, name, o)) this.drawBox(ctx, cam);
+    }
+  }
+  G.enemies.register('ufo', UFO);
+
+  // ---------------------------------------------------------------- ZapBot (Space spiky bot)
+  class ZapBot extends SpikeNo {
+    constructor(props) {
+      super(props);
+      this.color = '#58c0ff';
+    }
+  }
+  G.enemies.register('zapbot', ZapBot);
+
+  // --------------------------------------------------------------- Magmite (Volcano walker)
+  class Magmite extends G.Enemy {
+    constructor(props) {
+      super(props);
+      this.w = 14; this.h = 14;
+      this.facing = -1;
+      this.color = '#e85818';
+    }
+    think(dt) {
+      this.vx = 32 * this.facing;
+      this.applyGravity(dt);
+      this.moveAndCollide(dt);
+      if (this.hitWall) this.facing = -this.hitWall;
+    }
+  }
+  G.enemies.register('magmite', Magmite);
+
+  // -------------------------------------------------------------- EmberBat (Volcano flyer)
+  class EmberBat extends FlapNo {
+    constructor(props) {
+      super(props);
+      this.color = '#ff7020';
+    }
+    draw(ctx, cam) {
+      var t = G.level ? G.level.time : 0;
+      var name = 'emberbat.fly';
+      var o = { frame: G.sprites.frameAt(name, t, 9), flipX: this.facing > 0, flipY: !this.alive };
+      if (!this.drawSprite(ctx, cam, name, o)) this.drawBox(ctx, cam);
+    }
+  }
+  G.enemies.register('emberbat', EmberBat);
+
+  // ----------------------------------------------------------- CinderSpike (Volcano spiky crab)
+  class CinderSpike extends SpikeNo {
+    constructor(props) {
+      super(props);
+      this.color = '#d83818';
+    }
+  }
+  G.enemies.register('cinderspike', CinderSpike);
+
+  // -------------------------------------------------------------- LavaBlob (Volcano hopper)
+  class LavaBlob extends G.Enemy {
+    constructor(props) {
+      super(props);
+      this.w = 14; this.h = 14;
+      this.facing = -1;
+      this.color = '#ff8818';
+      this.hopTimer = 0.6 + (props.x ? (Math.abs(props.x) % 5) * 0.15 : 0);
+      this.wasOnGround = false;
+    }
+    think(dt) {
+      if (this.onGround) {
+        this.vx = 0;
+        if (!this.wasOnGround) {
+          this.hopTimer = 0.85;
+        }
+        this.hopTimer -= dt;
+        if (this.hopTimer <= 0) {
+          var p = G.level && G.level.player;
+          if (p && Math.abs(p.cx - this.cx) < 180) {
+            this.facing = p.cx < this.cx ? -1 : 1;
+          } else if (!this.groundAhead()) {
+            this.facing = -this.facing;
+          }
+          this.vy = -210;
+          this.vx = 42 * this.facing;
+        }
+      } else {
+        this.vx = 42 * this.facing;
+      }
+      this.wasOnGround = this.onGround;
+      this.applyGravity(dt);
+      this.moveAndCollide(dt);
+      if (this.hitWall) {
+        this.facing = -this.hitWall;
+        this.vx = 42 * this.facing;
+      }
+    }
+    draw(ctx, cam) {
+      var name = 'lavablob.hop';
+      var frame = (!this.alive || !this.onGround) ? 1 : 0;
+      var o = { frame: frame, flipX: this.facing > 0, flipY: !this.alive };
+      if (!this.drawSprite(ctx, cam, name, o)) this.drawBox(ctx, cam);
+    }
+  }
+  G.enemies.register('lavablob', LavaBlob);
 })();

@@ -92,7 +92,7 @@
       if (!this.alive) return false;
       if (how === 'lava') { this.defeat('lava', source); return true; }
       if (this.state !== 'fight' || this.invuln > 0) return false;
-      this.hp -= (how === 'destroyer' ? 3 : 1);
+      this.hp -= (how === 'destroyer' ? 3 : how === 'laser' ? 2 : 1);
       this.invuln = HURT_TIME;
       this.hurtsPlayer = false;
       G.audio.sfx('hit');

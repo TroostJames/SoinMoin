@@ -35,27 +35,32 @@
       if (this.t > 2 && G.input.anyPressed()) G.scenes.go('title');
     },
     draw: function (ctx) {
-      ctx.fillStyle = '#080828'; ctx.fillRect(0, 0, G.W, G.H);
-      // twinkling victory starfield
+      var vg = ctx.createLinearGradient(0, 0, 0, 190);
+      vg.addColorStop(0, '#0a0826'); vg.addColorStop(1, '#4c1814');
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, G.W, G.H);
       for (var st = 0; st < 36; st++) {
         if (Math.sin(this.t * 3 + st) < -0.5) continue;
         ctx.fillStyle = st % 5 === 0 ? '#88e8ff' : '#fcfcfc';
-        ctx.fillRect((st * 53 + 11) % G.W, (st * 29 + 7) % 184, 1, 1);
+        ctx.fillRect((st * 53 + 11) % G.W, (st * 29 + 7) % 130, 1, 1);
       }
+      // distant smoking volcano
+      ctx.fillStyle = '#2c1010';
+      ctx.beginPath(); ctx.moveTo(150, 190); ctx.lineTo(198, 122); ctx.lineTo(246, 190); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ff6818'; ctx.fillRect(192, 122, 12, 4);
       for (var i = 0; i < this.sparks.length; i++) {
         var s = this.sparks[i];
         ctx.fillStyle = s.c; ctx.fillRect(Math.round(s.x), Math.round(s.y), 2, 2);
       }
-      // lunar surface celebration
-      ctx.fillStyle = '#383c5c'; ctx.fillRect(0, 190, G.W, 50);
-      ctx.fillStyle = '#88b8ff'; ctx.fillRect(0, 190, G.W, 3);
+      // volcanic rim ground
+      ctx.fillStyle = '#281414'; ctx.fillRect(0, 190, G.W, 50);
+      ctx.fillStyle = '#ff5818'; ctx.fillRect(0, 190, G.W, 3);
       var f = Math.floor(this.t * 4) % 2;
       G.sprites.draw(ctx, 'map.rocket', 24, 154, { frame: f });
       drawFigure(ctx, G.game.hero + '.stand', 92, 158, 0, '#f8d830');
       drawFigure(ctx, 'oin.cheer', 140, 158, f, '#f07818');
-      G.text(ctx, 'GALAXY SAVED!', G.W / 2, 34, '#60f0ff', { align: 'center', scale: 2, shadow: '#000' });
-      G.text(ctx, 'YOU SAVED OIN & SPACE!', G.W / 2, 64, '#f8d830', { align: 'center', shadow: '#000' });
-      G.text(ctx, 'THANK YOU ' + String(G.game.hero).toUpperCase() + '!', G.W / 2, 124, '#fff', { align: 'center', shadow: '#000' });
+      G.text(ctx, 'YOU BEAT IT ALL!', G.W / 2, 28, '#ffe060', { align: 'center', scale: 2, shadow: '#000' });
+      G.text(ctx, 'EARTH, SPACE & VOLCANO!', G.W / 2, 56, '#ff8038', { align: 'center', shadow: '#000' });
+      G.text(ctx, 'CHAMPION ' + String(G.game.hero).toUpperCase() + '!', G.W / 2, 120, '#fff', { align: 'center', shadow: '#000' });
       if (this.t > 2 && Math.floor(this.t * 2) % 2 === 0) {
         G.text(ctx, G.input.touch ? 'PRESS JUMP' : 'PRESS ENTER', G.W / 2, 214, '#fff', { align: 'center', shadow: '#000' });
       }

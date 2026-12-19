@@ -19,7 +19,7 @@
   // Starting launch asteroid
   island(0, 14, 12);
   set(8, 8, '1');
-  set(10, 8, '?');
+  set(10, 8, '8');
 
   // Rising asteroid stepping stones
   island(18, 25, 11);
@@ -39,7 +39,7 @@
 
   // Mid-belt checkpoint asteroid
   set(89, 8, '1');
-  set(91, 8, '?');
+  set(91, 8, '6');
 
   // Twin-deck asteroid canyon
   fill(98, 104, 10, 10, 'T');
@@ -51,7 +51,7 @@
   fill(133, 140, 10, 10, 'T');
   island(143, 152, 11);
   set(147, 7, '5');
-  set(149, 7, '?');
+  set(149, 7, '7');
 
   // Final asteroid runway & stair to goal flag
   island(156, 162, 9);
@@ -70,22 +70,22 @@
     start: { x: 2, y: 11 },
     map: rows.map(function (r) { return r.join(''); }),
     entities: [
-      { type: 'gomno', x: 22, y: 10 },
-      { type: 'flapno', x: 31, y: 7, range: 2 },
-      { type: 'spikeno', x: 42, y: 9 },
-      { type: 'flapno', x: 54, y: 6, range: 3 },
-      { type: 'gomno', x: 65, y: 10 },
-      { type: 'spikeno', x: 69, y: 10 },
-      { type: 'flapno', x: 77, y: 7, range: 2 },
+      { type: 'blorb', x: 22, y: 10 },
+      { type: 'ufo', x: 31, y: 7, range: 2 },
+      { type: 'zapbot', x: 42, y: 9 },
+      { type: 'ufo', x: 54, y: 6, range: 3 },
+      { type: 'blorb', x: 65, y: 10 },
+      { type: 'zapbot', x: 69, y: 10 },
+      { type: 'ufo', x: 77, y: 7, range: 2 },
       { type: 'checkpoint', x: 86, y: 11 },
-      { type: 'gomno', x: 93, y: 11 },
-      { type: 'flapno', x: 101, y: 8, range: 2 },
-      { type: 'spikeno', x: 111, y: 10 },
-      { type: 'gomno', x: 125, y: 12 },
-      { type: 'flapno', x: 136, y: 8, range: 3 },
-      { type: 'spikeno', x: 147, y: 10 },
-      { type: 'gomno', x: 159, y: 8 },
-      { type: 'gomno', x: 169, y: 11 },
+      { type: 'blorb', x: 93, y: 11 },
+      { type: 'ufo', x: 101, y: 8, range: 2 },
+      { type: 'zapbot', x: 111, y: 10 },
+      { type: 'blorb', x: 125, y: 12 },
+      { type: 'ufo', x: 136, y: 8, range: 3 },
+      { type: 'zapbot', x: 147, y: 10 },
+      { type: 'blorb', x: 159, y: 8 },
+      { type: 'blorb', x: 169, y: 11 },
       { type: 'goal', x: 185, y: 11 }
     ]
   });

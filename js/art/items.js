@@ -92,6 +92,36 @@
     'kddrrrssssrrrddk',
     'kkkkkkkkkkkkkkkk'
   ]);
+  mush('mush.shield', pal({ c: '#30d8ff', b: '#1870c8', y: '#ffe860' }), [
+    '.....kkkkkk.....',
+    '...kkccyycckk...',
+    '..kccyyyyyycck..',
+    '.kcbccyyyyccbbk.',
+    '.kbbccccccccbbk.',
+    'kbbccccyyccccbbk',
+    'kbbbcccwwcccbbbk',
+    'kkkkkkkkkkkkkkkk'
+  ]);
+  mush('mush.laser', pal({ p: '#6028c8', c: '#40f0ff', y: '#ffe840' }), [
+    '.....kkkkkk.....',
+    '...kkppccppkk...',
+    '..kppccyyccppk..',
+    '.kppccyyyyccppk.',
+    '.kppppccccppppk.',
+    'kppccppppppccppk',
+    'kccppppppppppcck',
+    'kkkkkkkkkkkkkkkk'
+  ]);
+  mush('mush.jet', pal({ o: '#f86810', y: '#ffe840', r: '#d82020' }), [
+    '.....kkkkkk.....',
+    '...kkyyoorryyk..'.slice(0, 16),
+    '..koyyyyyyyyork.',
+    '.kooyyrrrryyook.',
+    '.krrrooooooorrk.',
+    'krrrooyyyyoorrrk',
+    'krrooyyyyyyoorrk',
+    'kkkkkkkkkkkkkkkk'
+  ]);
 
   // ---------- shots ----------
   G.sprites.defineCanvas('shot.cloud', 12, 10, function (ctx, f) {
@@ -109,6 +139,13 @@
     var s = f ? 1 : 0;   // flickering spikes
     rect(ctx, '#000', 5, s, 2, 2); rect(ctx, '#000', 5, 10 - s, 2, 2);
     rect(ctx, '#000', s, 5, 2, 2); rect(ctx, '#000', 10 - s, 5, 2, 2);
+  }, 2);
+
+  G.sprites.defineCanvas('shot.laser', 16, 6, function (ctx, f) {
+    rect(ctx, '#000', 0, 0, 16, 6);
+    rect(ctx, f ? '#40f0ff' : '#80c8ff', 1, 1, 14, 4);
+    rect(ctx, '#fcfcfc', 2, 2, 12, 2);
+    rect(ctx, '#ffe840', f ? 12 : 10, 1, 3, 4);
   }, 2);
 
   // ---------- effects ----------

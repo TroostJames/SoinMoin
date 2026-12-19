@@ -24,22 +24,35 @@
     hero: G.params.hero === 'moin' ? 'moin' : 'soin',
     lives: G.CONFIG.START_LIVES,
     big: false,
+    shield: false,
     power: null,
     unlocked: 1,
     beaten: {},
     levelId: null,
     checkpoint: null,
 
-    newGame: function (hero) {
+    newGame: function (hero, startWorld) {
+      var w = startWorld || 1;
       game.hero = hero || game.hero;
       game.lives = G.CONFIG.START_LIVES;
       game.big = false;
+      game.shield = false;
       game.power = null;
-      game.unlocked = 1;
       game.beaten = {};
       game.levelId = null;
       game.checkpoint = null;
-      G.scenes.go('map');
+      if (w === 2) {
+        game.unlocked = 5;
+        for (var i = 1; i <= 4; i++) game.beaten[String(i)] = true;
+        G.scenes.go('map', { sel: 4 });
+      } else if (w === 3) {
+        game.unlocked = 9;
+        for (var j = 1; j <= 8; j++) game.beaten[String(j)] = true;
+        G.scenes.go('map', { sel: 8 });
+      } else {
+        game.unlocked = 1;
+        G.scenes.go('map', { sel: 0 });
+      }
     },
 
     startLevel: function (id) {
@@ -57,6 +70,7 @@
     onPlayerDied: function () {
       game.lives -= 1;
       game.big = false;
+      game.shield = false;
       game.power = null;
       if (game.lives <= 0) {
         G.events.emit('gameOver');
@@ -76,7 +90,7 @@
       G.scenes.go('map', { justBeaten: id });
     },
 
-    // Called after beating level 4 (rocket to space!) or winning the final space level.
+    // Called after beating level 4 (rocket to space!), level 8 (crash into volcano!), or level 13 (victory!).
     winGame: function () {
       var id = game.levelId;
       game.beaten[id] = true;
@@ -84,7 +98,13 @@
       if (id === '4') {
         game.unlocked = Math.max(game.unlocked, 5);
         G.events.emit('rocketLaunch');
-        G.scenes.go('rocket');
+        G.scenes.go('rocket', { mode: 'space' });
+        return;
+      }
+      if (id === '8') {
+        game.unlocked = Math.max(game.unlocked, 9);
+        G.events.emit('volcanoCrash');
+        G.scenes.go('rocket', { mode: 'crash' });
         return;
       }
       G.events.emit('victory');
@@ -109,7 +129,7 @@
   'use strict';
   var defs = {};
   G.powerups = {
-    KINDS: ['grow', 'cloud', 'double', 'triple', 'destroyer'],
+    KINDS: ['grow', 'cloud', 'double', 'triple', 'destroyer', 'shield', 'laser', 'jet'],
     register: function (kind, def) { defs[kind] = def || {}; },
     get: function (kind) { return (kind && defs[kind]) || null; }
   };

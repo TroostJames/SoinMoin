@@ -278,4 +278,77 @@
     }
     rect(ctx, 'rgba(0,0,0,0.3)', 0, GROUND_Y - 16, W, 16);
   });
+
+  // ---------------- volcano: crimson sky, smoking peaks, lava rivers, rising embers ----------------
+  function volcanoPeakPic() {
+    return pic('volcanopeak', 160, 130, function (c) {
+      // distant dark ash volcano peak
+      c.fillStyle = '#3c1410';
+      c.beginPath(); c.moveTo(8, 130); c.lineTo(66, 28); c.lineTo(94, 28); c.lineTo(152, 130); c.closePath(); c.fill();
+      // lighter rim edge
+      c.fillStyle = '#602218';
+      c.beginPath(); c.moveTo(66, 28); c.lineTo(76, 28); c.lineTo(44, 130); c.lineTo(24, 130); c.closePath(); c.fill();
+      // glowing crater rim
+      c.fillStyle = '#ff6818'; c.fillRect(66, 26, 28, 5);
+      c.fillStyle = '#ffd040'; c.fillRect(70, 26, 20, 2);
+      // trickling lava river down the slope
+      c.fillStyle = '#f84810';
+      c.fillRect(76, 31, 4, 22); c.fillRect(78, 53, 5, 24); c.fillRect(82, 77, 6, 28); c.fillRect(85, 105, 8, 25);
+      c.fillStyle = '#ffd040';
+      c.fillRect(77, 31, 2, 18); c.fillRect(79, 53, 2, 20); c.fillRect(84, 77, 2, 22);
+    });
+  }
+  G.backgrounds.register('volcano', function (ctx, cam, time) {
+    var cx = cam.x || 0;
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#1e060a'); g.addColorStop(0.55, '#681810'); g.addColorStop(1, '#c84010');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // drifting dark ash clouds
+    for (var ci = 0; ci < 3; ci++) {
+      var ax = mod(ci * 110 - cx * 0.12 - time * 6, 330) - 60;
+      var ay = 18 + (ci % 2) * 20;
+      rect(ctx, 'rgba(30,10,12,0.55)', ax, ay, 56, 14);
+      rect(ctx, 'rgba(50,18,18,0.5)', ax + 10, ay - 6, 34, 8);
+    }
+    stampRow(ctx, volcanoPeakPic(), cx * 0.25, 180, GROUND_Y - 122, 20);
+    // foreground craggy silhouette ridge
+    hills(ctx, cx * 0.5, GROUND_Y, 140, 42, '#280e0e', '#501c14');
+    // glowing rising embers
+    for (var i = 0; i < 18; i++) {
+      var ex = mod(i * 41 - cx * 0.4 + Math.sin(time * 2 + i) * 8, W + 10) - 5;
+      var ey = H - mod(i * 29 + time * (24 + (i % 3) * 10), H);
+      rect(ctx, i % 3 === 0 ? '#ffe060' : '#ff6820', Math.round(ex), Math.round(ey), i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1);
+    }
+  });
+
+  // ---------------- magma: deep glowing volcano cavern with lava light below ----------------
+  function magmaWallPic() {
+    return pic('magmawall', 64, 64, function (c) {
+      c.fillStyle = '#1e0a0e'; c.fillRect(0, 0, 64, 64);
+      c.fillStyle = '#321418'; c.fillRect(2, 2, 28, 28); c.fillRect(34, 34, 28, 28);
+      c.fillStyle = '#3a181c'; c.fillRect(34, 2, 28, 28); c.fillRect(2, 34, 28, 28);
+      // glowing lava veins
+      c.fillStyle = '#d83808'; c.fillRect(30, 12, 2, 18); c.fillRect(10, 32, 20, 2);
+      c.fillStyle = '#ff9820'; c.fillRect(30, 18, 1, 8); c.fillRect(16, 32, 8, 1);
+    });
+  }
+  G.backgrounds.register('magma', function (ctx, cam, time) {
+    var cx = cam.x || 0;
+    var wall = magmaWallPic();
+    var off = mod(cx * 0.35, 64);
+    for (var y = 0; y < H; y += 64) for (var x = -off; x < W; x += 64) ctx.drawImage(wall, Math.round(x), y);
+    // fiery glow radiating upward from magma below
+    var lg = ctx.createLinearGradient(0, 110, 0, H);
+    lg.addColorStop(0, 'rgba(255,60,0,0)');
+    lg.addColorStop(1, 'rgba(255,90,10,' + (0.28 + Math.sin(time * 3) * 0.05).toFixed(3) + ')');
+    ctx.fillStyle = lg; ctx.fillRect(0, 110, W, H - 110);
+    // basalt stalactites
+    stampRow(ctx, rockPic(), cx * 0.45, 160, 16, 0);
+    // rising cavern embers
+    for (var i = 0; i < 14; i++) {
+      var ex = mod(i * 47 - cx * 0.5, W + 8) - 4;
+      var ey = H - mod(i * 31 + time * (28 + (i % 2) * 14), H);
+      rect(ctx, i % 2 ? '#ffd040' : '#ff5818', Math.round(ex), Math.round(ey), 2, 2);
+    }
+  });
 })();

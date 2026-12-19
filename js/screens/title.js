@@ -1,15 +1,24 @@
 /*
  * title.js  (TASK E owns this file)
  * ---------------------------------
- * Title + Soin/Moin pick screen (scene 'title').
- * Left/Right choose, Enter or Space starts -> G.game.newGame(hero).
+ * Title + Soin/Moin & World pick screen (scene 'title').
+ * Left/Right choose hero, Up/Down (or Power/Z, or tap/click) choose starting world:
+ *   1: EARTH   2: SPACE   3: VOLCANO
+ * Enter or Space starts -> G.game.newGame(hero, world).
  */
 (function () {
   'use strict';
   var HEROES = ['soin', 'moin'];
   var BOOT_COLOR = ['#d82020', '#20a020'];
+  var WORLDS = [
+    { id: 1, label: 'EARTH',   color: '#38c040', bg: '#184c20' },
+    { id: 2, label: 'SPACE',   color: '#40d8ff', bg: '#102448' },
+    { id: 3, label: 'VOLCANO', color: '#ff5820', bg: '#581408' }
+  ];
+  var TAB_W = 68, TAB_H = 16, TAB_GAP = 8;
+  var TAB_X0 = Math.round((G.W - (WORLDS.length * TAB_W + (WORLDS.length - 1) * TAB_GAP)) / 2);
+  var TAB_Y = 198;
 
-  // Fallback figure when the hero sprite is missing.
   function drawHeroBox(ctx, i, x, y) {
     ctx.fillStyle = '#f8d830'; ctx.fillRect(x, y, 32, 32);
     ctx.fillStyle = '#f07818'; ctx.fillRect(x, y, 32, 10);
@@ -19,48 +28,142 @@
   function drawClouds(ctx, t) {
     ctx.fillStyle = '#fff';
     for (var i = 0; i < 3; i++) {
-      var x = ((i * 110 + t * 8) % (G.W + 60)) - 40, y = 96 + i * 12;
+      var x = ((i * 110 + t * 8) % (G.W + 60)) - 40, y = 92 + i * 11;
       ctx.fillRect(x, y, 30, 8); ctx.fillRect(x + 6, y - 5, 18, 6);
     }
+  }
+
+  function canvasPoint(e) {
+    var canvas = document.getElementById('game');
+    if (!canvas) return null;
+    var r = canvas.getBoundingClientRect();
+    var cx = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+    var cy = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+    return { x: (cx - r.left) * G.W / r.width, y: (cy - r.top) * G.H / r.height };
   }
 
   G.scenes.register('title', {
     enter: function () {
       this.sel = HEROES.indexOf(G.game.hero);
       if (this.sel < 0) this.sel = 0;
+      this.worldIdx = 0;
       this.t = 0;
+      var self = this;
+      this._onPointer = function (e) {
+        if (G.scenes.current !== self || G.scenes.currentName !== 'title') return;
+        var pt = canvasPoint(e);
+        if (!pt) return;
+        // Click/tap a world tab
+        if (pt.y >= TAB_Y - 2 && pt.y <= TAB_Y + TAB_H + 2) {
+          for (var i = 0; i < WORLDS.length; i++) {
+            var tx = TAB_X0 + i * (TAB_W + TAB_GAP);
+            if (pt.x >= tx && pt.x <= tx + TAB_W) {
+              self.worldIdx = i;
+              if (G.audio && G.audio.unlock) G.audio.unlock();
+              G.audio.sfx('select');
+              return;
+            }
+          }
+        }
+        // Click/tap directly on Soin or Moin
+        if (pt.y >= 104 && pt.y <= 180) {
+          var hi = pt.x < G.W / 2 ? 0 : 1;
+          self.sel = hi;
+          if (G.audio && G.audio.unlock) G.audio.unlock();
+          G.audio.sfx('select');
+        }
+      };
+      var canvas = document.getElementById('game');
+      if (canvas) canvas.addEventListener('pointerdown', this._onPointer);
       G.audio.playMusic('title');
+    },
+    exit: function () {
+      var canvas = document.getElementById('game');
+      if (canvas && this._onPointer) canvas.removeEventListener('pointerdown', this._onPointer);
     },
     update: function (dt) {
       this.t += dt;
       if (G.input.pressed('left') || G.input.pressed('right')) { this.sel = 1 - this.sel; G.audio.sfx('select'); }
-      if (G.input.anyPressed()) { G.audio.sfx('confirm'); G.game.newGame(HEROES[this.sel]); }
+      if (G.input.pressed('down') || G.input.pressed('power')) {
+        this.worldIdx = (this.worldIdx + 1) % WORLDS.length;
+        G.audio.sfx('select');
+      }
+      if (G.input.pressed('up')) {
+        this.worldIdx = (this.worldIdx + WORLDS.length - 1) % WORLDS.length;
+        G.audio.sfx('select');
+      }
+      if (G.input.anyPressed()) {
+        G.audio.sfx('confirm');
+        G.game.newGame(HEROES[this.sel], WORLDS[this.worldIdx].id);
+      }
     },
     draw: function (ctx) {
-      ctx.fillStyle = '#5c94fc'; ctx.fillRect(0, 0, G.W, G.H);
-      drawClouds(ctx, this.t);
-      // ground strip
-      ctx.fillStyle = '#c84c0c'; ctx.fillRect(0, 196, G.W, 44);
-      ctx.fillStyle = '#38a038'; ctx.fillRect(0, 196, G.W, 6);
+      var w = WORLDS[this.worldIdx];
+      // Subtle themed sky tint behind title depending on selected starting world
+      if (w.id === 2) {
+        ctx.fillStyle = '#080c28'; ctx.fillRect(0, 0, G.W, G.H);
+        for (var si = 0; si < 32; si++) {
+          if (Math.sin(this.t * 3 + si) < -0.5) continue;
+          ctx.fillStyle = si % 4 === 0 ? '#88e8ff' : '#fcfcfc';
+          ctx.fillRect((si * 53 + 9) % G.W, (si * 29 + 5) % 180, 1, 1);
+        }
+        ctx.fillStyle = '#383c5c'; ctx.fillRect(0, 180, G.W, 60);
+        ctx.fillStyle = '#80b0ff'; ctx.fillRect(0, 180, G.W, 4);
+      } else if (w.id === 3) {
+        var vg = ctx.createLinearGradient(0, 0, 0, 180);
+        vg.addColorStop(0, '#2a0808'); vg.addColorStop(1, '#9c2810');
+        ctx.fillStyle = vg; ctx.fillRect(0, 0, G.W, 180);
+        // distant volcano triangle silhouette
+        ctx.fillStyle = '#3a100c';
+        ctx.beginPath(); ctx.moveTo(40, 180); ctx.lineTo(128, 78); ctx.lineTo(216, 180); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ff6818'; ctx.fillRect(118, 78, 20, 6);
+        for (var ei = 0; ei < 14; ei++) {
+          var ex = (ei * 37 + Math.round(this.t * 14)) % G.W;
+          var ey = 178 - ((ei * 23 + Math.round(this.t * 28)) % 140);
+          ctx.fillStyle = ei % 2 ? '#ffd040' : '#ff5820';
+          ctx.fillRect(ex, ey, 2, 2);
+        }
+        ctx.fillStyle = '#281414'; ctx.fillRect(0, 180, G.W, 60);
+        ctx.fillStyle = '#ff4810'; ctx.fillRect(0, 180, G.W, 4);
+      } else {
+        ctx.fillStyle = '#5c94fc'; ctx.fillRect(0, 0, G.W, G.H);
+        drawClouds(ctx, this.t);
+        ctx.fillStyle = '#c84c0c'; ctx.fillRect(0, 180, G.W, 60);
+        ctx.fillStyle = '#38a038'; ctx.fillRect(0, 180, G.W, 6);
+      }
 
       var bob = Math.round(Math.sin(this.t * 3) * 2);
-      G.text(ctx, 'SOIN & MOIN', G.W / 2, 28 + bob, '#f8d830', { align: 'center', scale: 3, shadow: '#000' });
-      G.text(ctx, 'ADVENTURES', G.W / 2, 58, '#fff', { align: 'center', scale: 2, shadow: '#000' });
-      G.text(ctx, 'OH NO TOOK OIN! GO SAVE HER!', G.W / 2, 82, '#fff', { align: 'center', shadow: '#000' });
+      G.text(ctx, 'SOIN & MOIN', G.W / 2, 22 + bob, '#f8d830', { align: 'center', scale: 3, shadow: '#000' });
+      G.text(ctx, 'ADVENTURES', G.W / 2, 52, '#fff', { align: 'center', scale: 2, shadow: '#000' });
+      G.text(ctx, 'OH NO TOOK OIN! GO SAVE HER!', G.W / 2, 74, '#fff', { align: 'center', shadow: '#000' });
 
       for (var i = 0; i < 2; i++) {
-        var cx = 80 + i * 96, y = 164;
+        var cx = 80 + i * 96, y = 156;
         var picked = this.sel === i;
         var hop = picked ? -Math.abs(Math.round(Math.sin(this.t * 6) * 4)) : 0;
         var name = HEROES[i];
         var ok = G.sprites.draw(ctx, name + (picked ? '.walk' : '.stand'), cx - 24, y - 48 + hop, { scale: 3, frame: Math.floor(this.t * 6) % 2 });
         if (!ok) ok = G.sprites.draw(ctx, name + '.stand', cx - 24, y - 48 + hop, { scale: 3 });
         if (!ok) drawHeroBox(ctx, i, cx - 16, y - 32 + hop);
-        G.text(ctx, name.toUpperCase(), cx, 170, picked ? '#fff' : '#a0a0a0', { align: 'center', shadow: '#000' });
-        if (picked && Math.floor(this.t * 3) % 2 === 0) G.text(ctx, '>', cx - 34, 170, '#fff', { shadow: '#000' });
+        G.text(ctx, name.toUpperCase(), cx, 162, picked ? '#fff' : '#b0b0b0', { align: 'center', shadow: '#000' });
+        if (picked && Math.floor(this.t * 3) % 2 === 0) G.text(ctx, '>', cx - 34, 162, '#fff', { shadow: '#000' });
       }
-      G.text(ctx, G.input.touch ? '< > CHOOSE   JUMP = START' : '< > CHOOSE   ENTER = START', G.W / 2, 214, '#fff', { align: 'center', shadow: '#000' });
-      G.text(ctx, 'V2', G.W - 6, G.H - 12, '#f8d830', { align: 'right', shadow: '#000' });
+
+      // World selector bar
+      G.text(ctx, 'START WORLD', G.W / 2, 187, '#f8d830', { align: 'center', shadow: '#000' });
+      for (var wi = 0; wi < WORLDS.length; wi++) {
+        var wd = WORLDS[wi];
+        var tx = TAB_X0 + wi * (TAB_W + TAB_GAP);
+        var active = wi === this.worldIdx;
+        ctx.fillStyle = active ? wd.color : '#000';
+        ctx.fillRect(tx - 1, TAB_Y - 1, TAB_W + 2, TAB_H + 2);
+        ctx.fillStyle = active ? wd.bg : '#1c1c28';
+        ctx.fillRect(tx, TAB_Y, TAB_W, TAB_H);
+        G.text(ctx, wd.label, tx + TAB_W / 2, TAB_Y + 5, active ? '#fff' : '#909098', { align: 'center', shadow: '#000' });
+      }
+
+      G.text(ctx, G.input.touch ? 'POWER=WORLD   JUMP=START' : 'UP/DOWN=WORLD  ENTER=START', G.W / 2 - 6, 224, '#fff', { align: 'center', shadow: '#000' });
+      G.text(ctx, 'V3', G.W - 5, G.H - 12, '#f8d830', { align: 'right', shadow: '#000' });
     }
   });
 })();

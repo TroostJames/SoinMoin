@@ -167,7 +167,7 @@
     hitBy(how, source) {
       if (!this.alive) return false;
       if (this.isBoss && how !== 'lava') {
-        this.hp -= (how === 'destroyer' ? 3 : 1);
+        this.hp -= (how === 'destroyer' ? 3 : how === 'laser' ? 2 : 1);
         if (this.hp > 0) { G.audio.sfx('hit'); return true; }
       }
       this.defeat(how, source);

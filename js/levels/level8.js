@@ -26,7 +26,7 @@
 
   // Entry armory
   set(10, 9, '1');
-  set(14, 9, '?');
+  set(14, 9, '6');
   set(18, 9, '3');
 
   // Fortress gauntlets with pillars & plasma
@@ -43,7 +43,7 @@
   // Mid-fortress checkpoint chamber
   fill(74, 86, 13, 14, '#');
   set(80, 9, '1');
-  set(82, 9, '?');
+  set(82, 9, '8');
 
   // Upper/lower plasma hall
   plasmaPit(90, 96);
@@ -56,7 +56,7 @@
 
   // Final pre-boss rest & power-up
   set(137, 9, '1');
-  set(139, 9, '?');
+  set(139, 9, '7');
 
   // Final Oh No Boss Arena:
   // Bridge '=' spans tiles 142..157 on row 13, plasma 'L' underneath on row 14.
@@ -73,19 +73,19 @@
     start: { x: 2, y: 12 },
     map: rows.map(function (r) { return r.join(''); }),
     entities: [
-      { type: 'gomno', x: 16, y: 12 },
-      { type: 'spikeno', x: 31, y: 12 },
-      { type: 'flapno', x: 40, y: 7, range: 2 },
-      { type: 'spikeno', x: 54, y: 12 },
-      { type: 'gomno', x: 60, y: 12 },
-      { type: 'flapno', x: 68, y: 8, range: 3 },
+      { type: 'blorb', x: 16, y: 12 },
+      { type: 'zapbot', x: 31, y: 12 },
+      { type: 'ufo', x: 40, y: 7, range: 2 },
+      { type: 'zapbot', x: 54, y: 12 },
+      { type: 'blorb', x: 60, y: 12 },
+      { type: 'ufo', x: 68, y: 8, range: 3 },
       { type: 'checkpoint', x: 76, y: 12 },
-      { type: 'gomno', x: 84, y: 12 },
-      { type: 'flapno', x: 93, y: 8, range: 2 },
-      { type: 'spikeno', x: 100, y: 12 },
-      { type: 'gomno', x: 115, y: 12 },
-      { type: 'spikeno', x: 123, y: 12 },
-      { type: 'flapno', x: 130, y: 8, range: 2 },
+      { type: 'blorb', x: 84, y: 12 },
+      { type: 'ufo', x: 93, y: 8, range: 2 },
+      { type: 'zapbot', x: 100, y: 12 },
+      { type: 'blorb', x: 115, y: 12 },
+      { type: 'zapbot', x: 123, y: 12 },
+      { type: 'ufo', x: 130, y: 8, range: 2 },
       { type: 'checkpoint', x: 135, y: 12 },
       { type: 'ohno', x: 150, y: 12 },
       { type: 'axe', x: 158, y: 12 }

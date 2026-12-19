@@ -27,7 +27,7 @@
   // Section 1: Entry bay & overhead blocks
   set(10, 9, '1');
   fill(12, 16, 9, 9, 'B');
-  set(14, 9, '?');
+  set(14, 9, '7');
   fill(20, 23, 12, 12, 'S');
   fill(22, 23, 11, 11, 'S');
 
@@ -63,8 +63,8 @@
   plasmaPit(126, 132);
   fill(127, 131, 11, 11, '=');
   fill(138, 139, 2, 8, '#');
-  set(143, 9, '?');
-  set(147, 9, '1');
+  set(143, 9, '6');
+  set(147, 9, '8');
 
   // Oh No Jr. boss arena: tx = 162 -> room spans tiles 154..170 (completely flat & open!)
   fill(153, 170, 13, 14, '#');
@@ -78,19 +78,19 @@
     start: { x: 2, y: 12 },
     map: rows.map(function (r) { return r.join(''); }),
     entities: [
-      { type: 'gomno', x: 16, y: 12 },
-      { type: 'spikeno', x: 37, y: 12 },
-      { type: 'gomno', x: 48, y: 12 },
-      { type: 'flapno', x: 58, y: 8, range: 2 },
-      { type: 'gomno', x: 69, y: 8 },
-      { type: 'spikeno', x: 74, y: 12 },
-      { type: 'flapno', x: 85, y: 8, range: 2 },
+      { type: 'blorb', x: 16, y: 12 },
+      { type: 'zapbot', x: 37, y: 12 },
+      { type: 'blorb', x: 48, y: 12 },
+      { type: 'ufo', x: 58, y: 8, range: 2 },
+      { type: 'blorb', x: 69, y: 8 },
+      { type: 'zapbot', x: 74, y: 12 },
+      { type: 'ufo', x: 85, y: 8, range: 2 },
       { type: 'checkpoint', x: 95, y: 12 },
-      { type: 'gomno', x: 103, y: 12 },
-      { type: 'spikeno', x: 118, y: 12 },
-      { type: 'gomno', x: 122, y: 12 },
-      { type: 'flapno', x: 129, y: 8, range: 3 },
-      { type: 'spikeno', x: 135, y: 12 },
+      { type: 'blorb', x: 103, y: 12 },
+      { type: 'zapbot', x: 118, y: 12 },
+      { type: 'blorb', x: 122, y: 12 },
+      { type: 'ufo', x: 129, y: 8, range: 3 },
+      { type: 'zapbot', x: 135, y: 12 },
       { type: 'checkpoint', x: 149, y: 12 },
       { type: 'ohnojr', x: 162, y: 12 }
     ]

@@ -87,6 +87,38 @@
     rect(ctx, '#38e8ff', 0, 2, 16, 1);
     rect(ctx, '#101828', 0, 3, 16, 1);
   });
+  // Volcano charred basalt with glowing lava cracks & hot ember crust
+  function basaltRock(ctx) {
+    rect(ctx, '#2c1818', 0, 0, 16, 16);
+    rect(ctx, '#180c0c', 0, 15, 16, 1); rect(ctx, '#180c0c', 15, 0, 1, 16);
+    specks(ctx, '#4c2c28', [[2, 3], [8, 2], [11, 6], [4, 10], [12, 12], [6, 13]]);
+    specks(ctx, '#f85818', [[3, 6], [4, 6], [10, 9], [10, 10], [7, 12]]);
+    specks(ctx, '#f8d040', [[3, 6], [10, 10]]);
+  }
+  tile('ground.volcano', basaltRock);
+  tile('ground.top.volcano', function (ctx) {
+    basaltRock(ctx);
+    rect(ctx, '#582820', 0, 0, 16, 4);
+    rect(ctx, '#a83c20', 0, 0, 16, 2);
+    rect(ctx, '#ff7828', 0, 0, 16, 1);
+    rect(ctx, '#180808', 0, 4, 16, 1);
+  });
+  // Deep magma cavern obsidian with molten gold veins
+  function obsidian(ctx) {
+    rect(ctx, '#201018', 0, 0, 16, 16);
+    rect(ctx, '#10060a', 0, 0, 16, 1); rect(ctx, '#10060a', 0, 8, 16, 1);
+    rect(ctx, '#10060a', 0, 0, 1, 8); rect(ctx, '#10060a', 8, 9, 1, 7);
+    rect(ctx, '#482430', 1, 1, 7, 1); rect(ctx, '#482430', 9, 9, 6, 1);
+    rect(ctx, '#e84010', 4, 8, 4, 1); rect(ctx, '#f8a820', 12, 0, 3, 1);
+    specks(ctx, '#ff6820', [[7, 5], [13, 12]]);
+  }
+  tile('ground.magma', obsidian);
+  tile('ground.top.magma', function (ctx) {
+    obsidian(ctx);
+    rect(ctx, '#882818', 0, 0, 16, 2);
+    rect(ctx, '#ff9820', 0, 2, 16, 1);
+    rect(ctx, '#180606', 0, 3, 16, 1);
+  });
 
   // ---------------- brick ----------------
   function brick(ctx, base, light, dark, mortar) {
@@ -104,6 +136,8 @@
   tile('brick.castle', function (ctx) { brick(ctx, '#7c8498', '#a8b0c4', '#505870', '#181c28'); });
   tile('brick.space', function (ctx) { brick(ctx, '#6850a8', '#9880e0', '#3c2c70', '#141028'); });
   tile('brick.station', function (ctx) { brick(ctx, '#586c8c', '#88a4cc', '#344058', '#141c2c'); });
+  tile('brick.volcano', function (ctx) { brick(ctx, '#7c2818', '#c04c24', '#401008', '#180604'); });
+  tile('brick.magma', function (ctx) { brick(ctx, '#481c20', '#903824', '#240c0e', '#f85818'); });
 
   // ---------------- question block: 4 frames of shimmer ----------------
   var QMARK = [
@@ -218,6 +252,14 @@
   tile('treetop.mid.station', function (ctx) { hoverPad(ctx, false, false, '#4c6084', '#c8e0ff', '#f8b830'); });
   tile('treetop.right.station', function (ctx) { hoverPad(ctx, false, true, '#4c6084', '#c8e0ff', '#f8b830'); });
   tile('treetop.single.station', function (ctx) { hoverPad(ctx, true, true, '#4c6084', '#c8e0ff', '#f8b830'); });
+  tile('treetop.left.volcano', function (ctx) { hoverPad(ctx, true, false, '#4c2824', '#a85840', '#ff6818'); });
+  tile('treetop.mid.volcano', function (ctx) { hoverPad(ctx, false, false, '#4c2824', '#a85840', '#ff6818'); });
+  tile('treetop.right.volcano', function (ctx) { hoverPad(ctx, false, true, '#4c2824', '#a85840', '#ff6818'); });
+  tile('treetop.single.volcano', function (ctx) { hoverPad(ctx, true, true, '#4c2824', '#a85840', '#ff6818'); });
+  tile('treetop.left.magma', function (ctx) { hoverPad(ctx, true, false, '#582020', '#ff9040', '#f8d830'); });
+  tile('treetop.mid.magma', function (ctx) { hoverPad(ctx, false, false, '#582020', '#ff9040', '#f8d830'); });
+  tile('treetop.right.magma', function (ctx) { hoverPad(ctx, false, true, '#582020', '#ff9040', '#f8d830'); });
+  tile('treetop.single.magma', function (ctx) { hoverPad(ctx, true, true, '#582020', '#ff9040', '#f8d830'); });
   tile('trunk', function (ctx) {
     rect(ctx, BLACK, 4, 0, 8, 16);
     rect(ctx, '#a06830', 5, 0, 6, 16);

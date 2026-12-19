@@ -1,14 +1,17 @@
 /*
  * rocket.js
  * ---------
- * Animated cutscene played after beating level 4: Soin/Moin & Oin blast off
- * in a rocket from Earth into outer space, unlocking levels 5-8 on the Space Map!
+ * Dual-mode rocket cutscene:
+ *   mode 'space' (after Level 4): countdown -> blast off from Earth -> Space World (level 5)
+ *   mode 'crash' (after Level 8): flying home -> wobble -> CRASH into a Volcano -> Volcano World (level 9)
  */
 (function () {
   'use strict';
 
   var BLAST_AT = 2.6;
-  var END_AT = 7.0;
+  var END_SPACE = 7.0;
+  var CRASH_AT = 3.5;
+  var END_CRASH = 7.5;
 
   function lerp(a, b, t) { return a + (b - a) * Math.max(0, Math.min(1, t)); }
   function lerpCol(c1, c2, t) {
@@ -21,10 +24,13 @@
   function rect(ctx, col, x, y, w, h) { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
 
   G.scenes.register('rocket', {
-    enter: function () {
+    enter: function (params) {
+      params = params || {};
+      this.mode = params.mode === 'crash' ? 'crash' : 'space';
       this.t = 0;
-      this.stage = 0;      // 0..3 countdown beeps, 4 launched
+      this.stage = 0;
       this.puffs = [];
+      this.sparks = [];
       this.stars = [];
       for (var i = 0; i < 60; i++) {
         this.stars.push({
@@ -35,12 +41,31 @@
         });
       }
       G.audio.stopMusic();
+      if (this.mode === 'crash') G.audio.sfx('launch');
     },
-    goSpace: function () {
-      G.scenes.go('map', { space: true, sel: 4 });
+    finish: function () {
+      if (this.mode === 'crash') G.scenes.go('map', { sel: 8 });
+      else G.scenes.go('map', { space: true, sel: 4 });
     },
     update: function (dt) {
       this.t += dt;
+      if (this.mode === 'crash') this.updateCrash(dt);
+      else this.updateSpace(dt);
+
+      for (var j = this.puffs.length - 1; j >= 0; j--) {
+        var p = this.puffs[j];
+        p.x += p.vx * dt; p.y += p.vy * dt; p.r += 10 * dt; p.life -= dt;
+        if (p.life <= 0) this.puffs.splice(j, 1);
+      }
+      for (var k = this.sparks.length - 1; k >= 0; k--) {
+        var s = this.sparks[k];
+        s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 120 * dt; s.life -= dt;
+        if (s.life <= 0) this.sparks.splice(k, 1);
+      }
+      var endAt = this.mode === 'crash' ? END_CRASH : END_SPACE;
+      if (this.t >= endAt || (this.t > 1.0 && G.input.anyPressed())) this.finish();
+    },
+    updateSpace: function (dt) {
       if (this.stage === 0 && this.t >= 0.5) { this.stage = 1; G.audio.sfx('beep'); }
       if (this.stage === 1 && this.t >= 1.2) { this.stage = 2; G.audio.sfx('beep'); }
       if (this.stage === 2 && this.t >= 1.9) { this.stage = 3; G.audio.sfx('beep'); }
@@ -48,13 +73,11 @@
 
       if (this.t >= BLAST_AT) {
         var ft = this.t - BLAST_AT;
-        // scroll stars faster as we climb into space
         for (var i = 0; i < this.stars.length; i++) {
           var st = this.stars[i];
           st.y += st.sp * (0.4 + Math.min(2.0, ft * 0.9)) * dt;
           if (st.y > G.H) { st.y -= G.H; st.x = Math.random() * G.W; }
         }
-        // spawn exhaust puffs
         if (Math.random() < 0.75) {
           this.puffs.push({
             x: G.W / 2 + (Math.random() * 14 - 7),
@@ -66,22 +89,78 @@
           });
         }
       }
-      for (var j = this.puffs.length - 1; j >= 0; j--) {
-        var p = this.puffs[j];
-        p.x += p.vx * dt; p.y += p.vy * dt; p.r += 10 * dt; p.life -= dt;
-        if (p.life <= 0) this.puffs.splice(j, 1);
+    },
+    updateCrash: function (dt) {
+      if (this.stage === 0 && this.t >= 1.8) { this.stage = 1; G.audio.sfx('beep'); }
+      if (this.stage === 1 && this.t >= 2.2) { this.stage = 2; G.audio.sfx('beep'); }
+      if (this.stage === 2 && this.t >= 2.6) { this.stage = 3; G.audio.sfx('crash'); }
+      if (this.t < CRASH_AT) {
+        for (var i = 0; i < this.stars.length; i++) {
+          var st = this.stars[i];
+          st.y -= st.sp * (this.t > 1.8 ? 1.8 : 0.8) * dt;
+          if (st.y < 0) { st.y += G.H; st.x = Math.random() * G.W; }
+        }
+        // smoke trail when wobbling
+        if (this.t > 1.8 && Math.random() < 0.7) {
+          this.puffs.push({
+            x: G.W / 2 + Math.sin(this.t * 18) * 14,
+            y: this.crashRocketY() - 6,
+            vx: (Math.random() * 2 - 1) * 28,
+            vy: -40 - Math.random() * 35,
+            r: 4 + Math.random() * 4,
+            life: 0.65,
+            dark: true
+          });
+        }
+      } else {
+        // crash impact burst!
+        if (this.stage < 4) {
+          this.stage = 4;
+          G.audio.sfx('boom');
+          for (var sp = 0; sp < 26; sp++) {
+            var a = -Math.PI + Math.random() * Math.PI;
+            var spd = 45 + Math.random() * 95;
+            this.sparks.push({
+              x: G.W / 2, y: 170,
+              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 40,
+              c: sp % 3 === 0 ? '#ffe860' : sp % 2 === 0 ? '#ff6818' : '#e0e8f8',
+              life: 0.9 + Math.random() * 0.5
+            });
+          }
+        }
+        // steady volcano crater smoke after the crash
+        if (Math.random() < 0.25) {
+          this.puffs.push({
+            x: G.W / 2 + (Math.random() * 16 - 8),
+            y: 162,
+            vx: (Math.random() * 2 - 1) * 16,
+            vy: -26 - Math.random() * 22,
+            r: 5 + Math.random() * 4,
+            life: 1.0,
+            dark: true
+          });
+        }
       }
-
-      if (this.t >= END_AT || (this.t > 1.0 && G.input.anyPressed())) this.goSpace();
     },
     rocketY: function () {
       if (this.t < BLAST_AT) return 126;
       var ft = this.t - BLAST_AT;
-      // rise smoothly toward the middle-upper sky, then hold as space rushes past
       if (ft < 1.2) return 126 - (ft / 1.2) * 36;
       return 90 + Math.sin(ft * 6) * 1.5;
     },
+    crashRocketY: function () {
+      if (this.t < 1.8) return 86 + Math.sin(this.t * 4) * 4;
+      if (this.t < CRASH_AT) {
+        var u = (this.t - 1.8) / (CRASH_AT - 1.8);
+        return 86 + u * u * 72;
+      }
+      return 146;
+    },
     draw: function (ctx) {
+      if (this.mode === 'crash') this.drawCrash(ctx);
+      else this.drawSpace(ctx);
+    },
+    drawSpace: function (ctx) {
       var ft = Math.max(0, this.t - BLAST_AT);
       var spaceMix = Math.min(1, ft / 2.2);
       var sky = spaceMix < 0.5
@@ -89,7 +168,6 @@
         : lerpCol([20, 28, 86], [4, 6, 20], (spaceMix - 0.5) * 2);
       rect(ctx, sky, 0, 0, G.W, G.H);
 
-      // screen shake during ignition
       var sx = 0, sy = 0;
       if (this.t >= BLAST_AT && ft < 1.5) {
         var mag = (1 - ft / 1.5) * 3;
@@ -99,7 +177,6 @@
       ctx.save();
       ctx.translate(sx, sy);
 
-      // stars fade in as we leave the atmosphere
       if (spaceMix > 0.05) {
         ctx.save();
         ctx.globalAlpha = spaceMix;
@@ -110,22 +187,18 @@
         ctx.restore();
       }
 
-      // grassy launchpad rushes away downwards after blast-off
       var groundY = 186 + Math.pow(ft, 2) * 95;
       if (groundY < G.H + 20) {
-        // distant green hills
         rect(ctx, '#287838', 0, groundY - 12, G.W, 12);
         rect(ctx, '#38a838', 0, groundY, G.W, G.H - groundY + 40);
         rect(ctx, '#8890a4', G.W / 2 - 36, groundY, 72, 10);
         rect(ctx, '#c0c8dc', G.W / 2 - 36, groundY, 72, 2);
-        // cheering hero and Oin before boarding / waving goodbye from the pad
         if (this.t < BLAST_AT) {
           G.sprites.draw(ctx, G.game.hero + '.stand', G.W / 2 - 34, groundY - 16);
           G.sprites.draw(ctx, 'oin.cheer', G.W / 2 + 20, groundY - 16, { frame: Math.floor(this.t * 4) % 2, flipX: true });
         }
       }
 
-      // tiny green/blue Earth shrinking far below once in space
       if (ft > 2.0) {
         var ey = 212 + (ft - 2.0) * 14;
         ctx.fillStyle = '#2868e8';
@@ -133,11 +206,8 @@
         ctx.fillStyle = '#40b848';
         ctx.beginPath(); ctx.arc(G.W / 2 - 22, ey + 42, 22, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.arc(G.W / 2 + 26, ey + 55, 16, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.6)';
-        rect(ctx, 'rgba(255,255,255,0.6)', G.W / 2 - 14, ey + 24, 24, 4);
       }
 
-      // exhaust smoke puffs
       for (var j = 0; j < this.puffs.length; j++) {
         var p = this.puffs[j];
         ctx.save();
@@ -147,15 +217,10 @@
         ctx.restore();
       }
 
-      // the rocket! (scaled 1.5x for hero-movie drama)
       var rx = G.W / 2 - 18, ry = this.rocketY();
       var rf = (this.t >= BLAST_AT) ? (Math.floor(this.t * 16) % 2) : 0;
-      if (!G.sprites.draw(ctx, 'map.rocket', rx, ry, { scale: 1.5, frame: rf })) {
-        rect(ctx, '#f0f4ff', rx + 8, ry + 8, 20, 34);
-        rect(ctx, '#e82020', rx + 10, ry, 16, 10);
-      }
+      G.sprites.draw(ctx, 'map.rocket', rx, ry, { scale: 1.5, frame: rf });
 
-      // countdown / banner copy
       if (this.t < BLAST_AT) {
         var label = this.stage === 0 ? 'READY...' : this.stage === 1 ? '3' : this.stage === 2 ? '2' : '1';
         G.text(ctx, label, G.W / 2, 48, '#f8d830', { align: 'center', scale: this.stage > 0 ? 3 : 2, shadow: '#000' });
@@ -165,6 +230,98 @@
       } else {
         G.text(ctx, 'WELCOME TO SPACE!', G.W / 2, 30, '#60f0ff', { align: 'center', scale: 1, shadow: '#000' });
         G.text(ctx, '4 NEW LEVELS UNLOCKED', G.W / 2, 44, '#f8d830', { align: 'center', shadow: '#000' });
+      }
+
+      ctx.restore();
+    },
+    drawCrash: function (ctx) {
+      var heatMix = this.t < 1.6 ? 0 : Math.min(1, (this.t - 1.6) / 1.9);
+      var sky = heatMix < 0.5
+        ? lerpCol([6, 8, 28], [76, 16, 20], heatMix * 2)
+        : lerpCol([76, 16, 20], [184, 52, 16], (heatMix - 0.5) * 2);
+      rect(ctx, sky, 0, 0, G.W, G.H);
+
+      var sx = 0, sy = 0;
+      if (this.t >= 1.8 && this.t < CRASH_AT + 1.0) {
+        var mag = this.t >= CRASH_AT ? Math.max(0, (1 - (this.t - CRASH_AT)) * 7) : 2.5;
+        sx = Math.round((Math.random() * 2 - 1) * mag);
+        sy = Math.round((Math.random() * 2 - 1) * mag);
+      }
+      ctx.save();
+      ctx.translate(sx, sy);
+
+      // Stars fade out as we plunge into the volcano sky
+      if (heatMix < 0.8) {
+        ctx.save();
+        ctx.globalAlpha = 1 - heatMix;
+        for (var i = 0; i < this.stars.length; i++) {
+          var st = this.stars[i];
+          rect(ctx, '#fcfcfc', st.x, st.y, st.s, st.s);
+        }
+        ctx.restore();
+      }
+
+      // Volcano crater rises up from below
+      var groundY = this.t < 1.8 ? G.H + 80 : this.t < CRASH_AT ? lerp(G.H + 80, 174, (this.t - 1.8) / (CRASH_AT - 1.8)) : 174;
+      if (groundY < G.H + 40) {
+        ctx.fillStyle = '#381210';
+        ctx.beginPath(); ctx.moveTo(0, G.H + 20); ctx.lineTo(52, groundY - 24); ctx.lineTo(204, groundY - 24); ctx.lineTo(G.W, G.H + 20); ctx.closePath(); ctx.fill();
+        rect(ctx, '#281010', 0, groundY, G.W, G.H - groundY + 20);
+        rect(ctx, '#ff5818', 78, groundY - 4, 100, 8);
+        rect(ctx, '#ffd040', 96, groundY - 4, 64, 3);
+      }
+
+      // Smoke puffs
+      for (var j = 0; j < this.puffs.length; j++) {
+        var p = this.puffs[j];
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.dark ? '#584444' : '#e0e8f8';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // The rocket: flying straight -> wobbling downward -> stuck nose-down in the crater!
+      var ry = this.crashRocketY();
+      var wx = (this.t >= 1.8 && this.t < CRASH_AT) ? Math.sin(this.t * 20) * 14 : 0;
+      ctx.save();
+      ctx.translate(G.W / 2 + wx, ry + 18);
+      if (this.t >= CRASH_AT) {
+        ctx.rotate(Math.PI - 0.35);
+      } else if (this.t >= 1.8) {
+        ctx.rotate(Math.PI + Math.sin(this.t * 16) * 0.25);
+      } else {
+        ctx.rotate(Math.PI);
+      }
+      var rf = this.t < CRASH_AT ? (Math.floor(this.t * 16) % 2) : 0;
+      G.sprites.draw(ctx, 'map.rocket', -18, -27, { scale: 1.5, frame: rf });
+      ctx.restore();
+
+      // Impact sparks
+      for (var k = 0; k < this.sparks.length; k++) {
+        var sp = this.sparks[k];
+        rect(ctx, sp.c, sp.x, sp.y, 3, 3);
+      }
+
+      // Hero hops safely out of the crashed rocket!
+      if (this.t >= CRASH_AT + 0.5) {
+        var ht = this.t - (CRASH_AT + 0.5);
+        var hx = G.W / 2 - 42 - Math.min(18, ht * 22);
+        var hy = 158 - Math.abs(Math.sin(Math.min(1, ht) * Math.PI)) * 22;
+        G.sprites.draw(ctx, G.game.hero + '.jump', hx, hy);
+        G.sprites.draw(ctx, 'oin.cheer', G.W / 2 + 38 + Math.min(16, ht * 18), 158, { frame: Math.floor(this.t * 4) % 2, flipX: true });
+      }
+
+      // Banners
+      if (this.t < 1.8) {
+        G.text(ctx, 'HEADING HOME...', G.W / 2, 34, '#60f0ff', { align: 'center', scale: 1, shadow: '#000' });
+      } else if (this.t < CRASH_AT) {
+        G.text(ctx, 'OH NO! WATCH OUT!', G.W / 2, 36, '#ff6820', { align: 'center', scale: 2, shadow: '#000' });
+      } else if (this.t < CRASH_AT + 1.4) {
+        G.text(ctx, 'CRASH!!', G.W / 2, 36, '#ffd040', { align: 'center', scale: 3, shadow: '#000' });
+      } else {
+        G.text(ctx, 'VOLCANO WORLD!', G.W / 2, 30, '#ff7828', { align: 'center', scale: 2, shadow: '#000' });
+        G.text(ctx, '5 NEW LEVELS UNLOCKED', G.W / 2, 54, '#ffe860', { align: 'center', shadow: '#000' });
       }
 
       ctx.restore();

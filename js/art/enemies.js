@@ -239,4 +239,210 @@
   G.sprites.defineCanvas('ohno.jump', 48, 48, function (ctx) { drawOhNo(ctx, { feetUp: true, open: true }); }, 1);
   G.sprites.defineCanvas('ohno.hurt', 48, 48, function (ctx) { drawOhNo(ctx, { hurt: true, open: true, dy: 1 }); }, 1);
   G.sprites.defineCanvas('ohno.fall', 48, 48, function (ctx) { drawOhNo(ctx, { fall: true, feetUp: true, open: true }); }, 1);
+
+  // =========================================================================
+  // SPACE MONSTERS (blorb, ufo, zapbot)
+  // =========================================================================
+
+  // Blorb: neon-green alien blob with wobbly antennae & glowing yellow eyes
+  var BLORB_PAL = { k: BLACK, g: '#38e860', d: '#189838', h: '#98ffb0', y: '#ffe840', w: WHITE };
+  var BLORB_A = [
+    '..k..k...k..k...',
+    '..k.kk...kk.k...',
+    '...kggk.kggk....',
+    '...kkkkkkkkkk...',
+    '..kgghhhhhhggk..',
+    '.kgghggggggghgk.',
+    '.kgkkykggkykggk.',
+    '.kggkkykggykgdk.',
+    '.kggggggggggddk.',
+    '.kgggkkkkggdddk.',
+    '..kggkwwkgdddk..',
+    '..kggddddddddk..',
+    '...kkkkkkkkkk...',
+    '..kkdk...kkdk...',
+    '.kkkkk...kkkkk..',
+    '................'
+  ];
+  var BLORB_B = BLORB_A.slice();
+  BLORB_B[0] = '...k.k...k.k....';
+  BLORB_B[13] = '...kkdk.kkdk....';
+  BLORB_B[14] = '..kkkkk.kkkkk...';
+  G.sprites.define('blorb.walk', BLORB_PAL, [BLORB_A, BLORB_B]);
+  G.sprites.define('blorb.squish', BLORB_PAL, [[
+    '................', '................', '................', '................',
+    '................', '................', '................', '................',
+    '................', '................',
+    '...kkkkkkkkkk...',
+    '.kgghggggggghgk.',
+    'kggkykggggkykggk',
+    'kggggddddddggggk',
+    'kkkkkkkkkkkkkkkk'
+  ]]);
+
+  // UFO: metallic saucer drone with cyan dome & pulsing lights
+  G.sprites.defineCanvas('ufo.fly', 16, 16, function (ctx, f) {
+    // cyan glass dome
+    ellipse(ctx, BLACK, 8, 6, 4.5, 4);
+    ellipse(ctx, '#40d8ff', 8, 6, 3.5, 3);
+    rect(ctx, WHITE, 6, 4, 2, 1);
+    // metal saucer ring
+    ellipse(ctx, BLACK, 8, 9, 7.5, 3.2);
+    ellipse(ctx, '#b0bcd0', 8, 9, 6.5, 2.2);
+    rect(ctx, '#dce6f8', 3, 8, 10, 1);
+    // blinking lights underneath
+    var c1 = f ? '#ff4848' : '#ffe840';
+    var c2 = f ? '#ffe840' : '#ff4848';
+    rect(ctx, c1, 4, 10, 2, 1);
+    rect(ctx, '#40ff90', 7, 10, 2, 1);
+    rect(ctx, c2, 10, 10, 2, 1);
+    // subtle glow beam
+    rect(ctx, f ? 'rgba(80,240,255,0.55)' : 'rgba(80,240,255,0.25)', 6, 12, 4, 3);
+  }, 2);
+
+  // Zapbot: purple-chrome robot bristling with electric yellow spikes (not stompable!)
+  var ZAP_PAL = { k: BLACK, p: '#6040b8', l: '#9878e8', m: '#c0c8dc', y: '#ffe830', w: WHITE };
+  var ZAP_A = [
+    '..y..y..y..y....',
+    '.ywy.ywy.ywy....',
+    '..k...k...k.....',
+    '.kkkkkkkkkkkkk..',
+    '.kmmmmmmmmmmmmk.',
+    'kmppppppppppppmk',
+    'kmpkyyyyyyykp pmk'.replace(/ /g, ''),
+    'kmpkkykwwkykppmk',
+    'kmpkkyyyyyykppmk',
+    'kmppppppppppppmk',
+    '.kmppppppppppmk.',
+    '..kmmmmmmmmmmk..',
+    '...kkkkkkkkkk...',
+    '..kmmk....kmmk..',
+    '.kkkkk....kkkkk.',
+    '................'
+  ];
+  var ZAP_B = ZAP_A.slice();
+  ZAP_B[1] = '.yw..yw..yw.....';
+  ZAP_B[13] = '...kmmk..kmmk...';
+  ZAP_B[14] = '..kkkkk..kkkkk..';
+  G.sprites.define('zapbot.walk', ZAP_PAL, [ZAP_A, ZAP_B]);
+
+  // =========================================================================
+  // VOLCANO MONSTERS (magmite, emberbat, cinderspike, lavablob)
+  // =========================================================================
+
+  // Magmite: charcoal lava rock critter with glowing orange eyes & cracks
+  var MAG_PAL = { k: BLACK, r: '#4c2c2c', d: '#2c1818', o: '#ff6818', y: '#ffe840' };
+  var MAG_A = [
+    '.....kkkkkk.....',
+    '...kkrrrrrrkk...',
+    '..krroorrroork..',
+    '.krryorrrrryork.',
+    '.krrrrrrrrrrrrk.',
+    'krrooooooooooor'.slice(0, 15) + 'k',
+    '.kkddddddddddk..',
+    '..krroyyyyorrk..',
+    '..krkoyyyykork..',
+    '..krrrrrrrrrrk..',
+    '...krrkoorrrk...',
+    '....kkkkkkkk....',
+    '...kddk..kddk...',
+    '..kkkkk..kkkkk..',
+    '..kkkkk..kkkkk..',
+    '................'
+  ];
+  var MAG_B = MAG_A.slice();
+  MAG_B[12] = '....kddk.kddk...';
+  MAG_B[13] = '...kkkkk.kkkkk..';
+  G.sprites.define('magmite.walk', MAG_PAL, [MAG_A, MAG_B]);
+  G.sprites.define('magmite.squish', MAG_PAL, [[
+    '................', '................', '................', '................',
+    '................', '................', '................', '................',
+    '................', '................',
+    '...kkkkkkkkkk...',
+    '..krrrooorrrrk..',
+    '.krryorrrryorrk.',
+    'kdddoooooooddddk',
+    'kkkkkkkkkkkkkkkk'
+  ]]);
+
+  // Emberbat: flapping fiery crimson bat with golden wingtips
+  var BAT_PAL = { k: BLACK, r: '#c82018', o: '#ff7018', y: '#ffe840', w: WHITE };
+  var BAT_UP = [
+    '.k............k.',
+    'kok..........kok',
+    'krok..kkkk..kork',
+    '.krokkooorokork.',
+    '..krrkorrrrorkk.',
+    '...kkoykykoykk..',
+    '....koorrrrook..',
+    '....korkkkorok..',
+    '....korwkworok..',
+    '.....kooorook...',
+    '......kkkkkk....',
+    '.....kk....kk...',
+    '................',
+    '................',
+    '................',
+    '................'
+  ];
+  var BAT_DN = [
+    '................',
+    '................',
+    '......kkkkkk....',
+    '....koorrrrook..',
+    '...koykykoyrook.',
+    '.k.koorrrrrrok.k',
+    'kokkorrrrrrookok',
+    'krokkorkkkorokrk',
+    '.krokoorwkorork.',
+    '..kk.kooorookk..',
+    '.....krrrrrrk...',
+    '......kkkkkk....',
+    '.....kk....kk...',
+    '................',
+    '................',
+    '................'
+  ];
+  G.sprites.define('emberbat.fly', BAT_PAL, [BAT_UP, BAT_DN]);
+
+  // Cinderspike: fierce volcanic crab with sharp white-hot lava spikes (not stompable!)
+  var CIN_PAL = { k: BLACK, d: '#381010', r: '#b82010', o: '#ff7018', y: '#ffe850', w: WHITE };
+  var CIN_A = [
+    '...w..w..w..w...',
+    '..oyooyooyooy...',
+    '..kororkorork...',
+    '.kkkkkkkkkkkkk..',
+    '.krrrrrrrrrrrrk.',
+    'krrddddddddddrrk',
+    'krdkyykrrkyykdrk',
+    'krdkkykrrkyykdrk',
+    'krrrrrrrrrrrrrrk',
+    '.krooorrrroorrk.',
+    '..kdrrrrrrrrdk..',
+    '...kkkkkkkkkk...',
+    '..koddk..koddk..',
+    '.kkkkkk..kkkkkk.',
+    '.kkkkkk..kkkkkk.',
+    '................'
+  ];
+  var CIN_B = CIN_A.slice();
+  CIN_B[12] = '...koddk.koddk..';
+  CIN_B[13] = '..kkkkkk.kkkkkk.';
+  G.sprites.define('cinderspike.walk', CIN_PAL, [CIN_A, CIN_B]);
+
+  // Lavablob: hopping bright orange-yellow molten slime!
+  G.sprites.defineCanvas('lavablob.hop', 16, 16, function (ctx, f) {
+    var sq = f ? 1 : 0;
+    ellipse(ctx, BLACK, 8, 10 - sq, 6.5 - sq * 0.5, 5 + sq);
+    ellipse(ctx, '#ff5010', 8, 10 - sq, 5.5 - sq * 0.5, 4 + sq);
+    ellipse(ctx, '#ff9820', 8, 9 - sq, 4, 2.8);
+    rect(ctx, '#ffe850', 5, 7 - sq, 3, 2);
+    // cute angry eyes
+    rect(ctx, BLACK, 5, 9 - sq, 2, 2);
+    rect(ctx, BLACK, 9, 9 - sq, 2, 2);
+    rect(ctx, WHITE, 5, 9 - sq, 1, 1);
+    rect(ctx, WHITE, 9, 9 - sq, 1, 1);
+    // little ember drips
+    if (f) { rect(ctx, '#ff7818', 3, 13, 1, 2); rect(ctx, '#ff7818', 12, 13, 1, 2); }
+  }, 2);
 })();

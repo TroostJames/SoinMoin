@@ -134,4 +134,25 @@
     tone(bus, { wave: 'saw', f0: 120, f1: 520, t: t, dur: 1.4, vol: 0.12, hold: 0.65 });
     tone(bus, { wave: 'tri', f0: 65, f1: 220, t: t, dur: 1.3, vol: 0.25, hold: 0.7 });
   });
+
+  add('crash', function (bus, t) {
+    tone(bus, { wave: 'saw', f0: 760, f1: 90, t: t, dur: 0.55, vol: 0.14, hold: 0.6 });
+    noise(bus, { type: 'lowpass', f0: 3200, f1: 60, t: t + 0.25, dur: 1.1, vol: 0.55 });
+    tone(bus, { wave: 'sine', f0: 130, f1: 26, t: t + 0.25, dur: 0.9, vol: 0.5, hold: 0.4 });
+  });
+
+  add('laser', function (bus, t) {
+    tone(bus, { wave: 'saw', f0: 1600, f1: 320, t: t, dur: 0.16, vol: 0.14, hold: 0.4 });
+    tone(bus, { duty: 0.125, f0: 1200, f1: 420, t: t, dur: 0.14, vol: 0.1, hold: 0.5 });
+  });
+
+  add('shieldpop', function (bus, t) {
+    run(bus, t, [1047, 784, 523, 392], 0.04, { duty: 0.25, vol: 0.16, dur: 0.08, hold: 0.5 });
+    noise(bus, { type: 'highpass', f0: 1800, t: t, dur: 0.14, vol: 0.2 });
+  });
+
+  add('jet', function (bus, t) {
+    noise(bus, { type: 'bandpass', f0: 900, f1: 2600, t: t, dur: 0.18, vol: 0.26 });
+    tone(bus, { wave: 'tri', f0: 220, f1: 580, t: t, dur: 0.14, vol: 0.16, hold: 0.5 });
+  });
 })();

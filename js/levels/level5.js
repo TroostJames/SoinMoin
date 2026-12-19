@@ -35,8 +35,8 @@
   // Opening power-up row & crater hop
   set(12, 9, '1');
   fill(14, 16, 9, 9, 'B');
-  set(15, 9, '?');
-  set(22, 6, '2');
+  set(15, 9, '6');
+  set(22, 6, '8');
 
   // Hover-pad arc over first crater
   fill(26, 33, 10, 10, 'T');
@@ -55,7 +55,7 @@
   fill(78, 86, 10, 10, 'T');
   fill(92, 98, 12, 12, '#');
   fill(94, 96, 11, 11, '#');
-  set(103, 9, '?');
+  set(103, 9, '7');
 
   // Floating hover-pad stairway
   fill(108, 115, 10, 10, 'T');
@@ -79,22 +79,22 @@
     start: { x: 2, y: 12 },
     map: rows.map(function (r) { return r.join(''); }),
     entities: [
-      { type: 'gomno', x: 18, y: 12 },
-      { type: 'gomno', x: 24, y: 12 },
-      { type: 'flapno', x: 30, y: 8, range: 2 },
-      { type: 'gomno', x: 42, y: 12 },
-      { type: 'flapno', x: 56, y: 7, range: 3 },
-      { type: 'gomno', x: 64, y: 12 },
-      { type: 'spikeno', x: 73, y: 12 },
-      { type: 'flapno', x: 83, y: 8, range: 2 },
+      { type: 'blorb', x: 18, y: 12 },
+      { type: 'blorb', x: 24, y: 12 },
+      { type: 'ufo', x: 30, y: 8, range: 2 },
+      { type: 'blorb', x: 42, y: 12 },
+      { type: 'ufo', x: 56, y: 7, range: 3 },
+      { type: 'blorb', x: 64, y: 12 },
+      { type: 'zapbot', x: 73, y: 12 },
+      { type: 'ufo', x: 83, y: 8, range: 2 },
       { type: 'checkpoint', x: 89, y: 12 },
-      { type: 'gomno', x: 100, y: 12 },
-      { type: 'gomno', x: 105, y: 12 },
-      { type: 'flapno', x: 112, y: 7, range: 3 },
-      { type: 'spikeno', x: 126, y: 8 },
-      { type: 'gomno', x: 133, y: 12 },
-      { type: 'flapno', x: 140, y: 8, range: 2 },
-      { type: 'spikeno', x: 152, y: 12 },
+      { type: 'blorb', x: 100, y: 12 },
+      { type: 'blorb', x: 105, y: 12 },
+      { type: 'ufo', x: 112, y: 7, range: 3 },
+      { type: 'zapbot', x: 126, y: 8 },
+      { type: 'blorb', x: 133, y: 12 },
+      { type: 'ufo', x: 140, y: 8, range: 2 },
+      { type: 'zapbot', x: 152, y: 12 },
       { type: 'goal', x: 173, y: 12 }
     ]
   });

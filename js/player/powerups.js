@@ -31,8 +31,14 @@
   G.powerups.register('triple', { name: 'TRIPLE' });
   G.powerups.register('destroyer', { name: 'DESTROYER', onUse: shootFromAllBodies('destroyer') });
   G.powerups.register('oneup', { name: '1UP' });
+  G.powerups.register('shield', { name: 'SHIELD' });
+  G.powerups.register('laser', { name: 'LASER', onUse: shootFromAllBodies('laser') });
+  G.powerups.register('jet', { name: 'JET' });
 
-  var COLORS = { grow: '#f878a8', cloud: '#fcfcfc', double: '#20a020', triple: '#2050d0', destroyer: '#101010', oneup: '#e82020' };
+  var COLORS = {
+    grow: '#f878a8', cloud: '#fcfcfc', double: '#20a020', triple: '#2050d0',
+    destroyer: '#101010', oneup: '#e82020', shield: '#38e8ff', laser: '#38f8ff', jet: '#ff9820'
+  };
 
   class Mushroom extends G.Entity {
     constructor(props) {

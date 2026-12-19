@@ -57,6 +57,7 @@
       this.stompGrace = 0;    // brief safety after a stomp bounce
       this.runTime = 0;
       this.prevBottom = 0;
+      this.airJumps = 0;
       this.w = 12; this.h = 15;
       this.syncSize();
     }
@@ -113,12 +114,20 @@
       }
 
       this.coyote = this.onGround ? COYOTE : this.coyote - dt;
+      if (this.onGround) this.airJumps = 1;
       this.jumpBuffer = cmd.jumpPressed ? JUMP_BUFFER : this.jumpBuffer - dt;
       if (this.jumpBuffer > 0 && this.coyote > 0) {
         this.vy = -(JUMP_SPEED + (Math.abs(this.vx) > WALK_SPEED + 5 ? RUN_JUMP_BONUS : 0));
         this.coyote = 0; this.jumpBuffer = 0;
         this.jumping = true;
         if (!this.isClone) G.audio.sfx('jump');
+      } else if (cmd.jumpPressed && this.coyote <= 0 && G.game.power === 'jet' && this.airJumps > 0) {
+        this.airJumps -= 1;
+        this.vy = -Math.round(JUMP_SPEED * 0.92);
+        this.jumpBuffer = 0;
+        this.jumping = true;
+        if (!this.isClone) G.audio.sfx('jet');
+        if (G.clones && G.clones.poof) G.clones.poof({ cx: this.cx, cy: this.y + this.h });
       }
       if (this.jumping && !cmd.jumpHeld && this.vy < -120) { this.vy *= JUMP_CUT; this.jumping = false; }
       if (this.vy >= 0) this.jumping = false;
@@ -209,6 +218,22 @@
         ctx.fillStyle = '#000'; ctx.fillRect(this.facing > 0 ? x + w - 4 : x + 2, y + Math.ceil(h / 4) + 1, 2, 2);
       }
       if (this.swordTime > 0) this.drawSword(ctx, cam);
+      if (G.game.shield) {
+        var r = Math.max(this.w, this.h) * 0.62 + Math.sin(this.age * 8) * 1;
+        var sx = Math.round(this.cx) - cam.ox;
+        var sy = Math.round(this.cy) - cam.oy;
+        ctx.save();
+        ctx.fillStyle = 'rgba(56, 240, 255, 0.16)';
+        ctx.strokeStyle = Math.floor(this.age * 10) % 2 === 0 ? '#80ffff' : '#38d8ff';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.fillRect(Math.round(sx - r * 0.45), Math.round(sy - r * 0.45), 2, 2);
+        ctx.restore();
+      }
     }
 
     drawSword(ctx, cam) {
@@ -270,6 +295,18 @@
 
     hurtBody(body, source) {
       if (this.dead || body.invuln > 0) return;
+      if (G.game.shield) {
+        G.game.shield = false;
+        this.bodies().forEach(function (b) { b.invuln = 1.5; });
+        if (G.clones && G.clones.poof) G.clones.poof(body);
+        G.audio.sfx('shieldpop');
+        if (G.level) {
+          G.level.spawn('popup', { x: body.cx, y: body.y - 4, text: 'POP', color: '#80ffff', altColor: '#fcfcfc', life: 0.6 });
+        }
+        G.events.emit('powerChanged', { power: G.game.power, big: G.game.big, shield: false });
+        G.events.emit('playerHurt', { shield: true });
+        return;
+      }
       if (this.clones.length > 0) {            // with clones, the hit body just vanishes
         this.loseBody(body);
       } else if (G.game.big || G.game.power) {
@@ -329,6 +366,15 @@
           G.level.spawn('popup', { x: this.cx, y: this.y - 4, text: '1UP', color: '#ff4848', altColor: '#fcfcfc' });
         }
         G.events.emit('oneUp', { lives: G.game.lives });
+        return;
+      }
+      if (kind === 'shield') {
+        G.game.shield = true;
+        G.audio.sfx('powerup');
+        if (G.level) {
+          G.level.spawn('popup', { x: this.cx, y: this.y - 4, text: 'SHIELD', color: '#38f0ff', altColor: '#fcfcfc' });
+        }
+        G.events.emit('powerChanged', { power: G.game.power, big: G.game.big, shield: true });
         return;
       }
       if (kind === 'grow') G.game.big = true; else G.game.power = kind;

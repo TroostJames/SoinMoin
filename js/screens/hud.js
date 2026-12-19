@@ -17,8 +17,19 @@
       var x = 8 + G.font.width(name) + 8;
       if (G.sprites.draw(ctx, 'ui.heart', x, 6)) {
         G.text(ctx, 'x' + g.lives, x + 10, 6, '#fff', { shadow: '#000' });
+        x += 10 + G.font.width('x' + g.lives) + 6;
       } else {
         G.text(ctx, '@x' + g.lives, x, 6, '#f85858', { shadow: '#000' });
+        x += G.font.width('@x' + g.lives) + 6;
+      }
+      if (g.shield) {
+        var pulse = Math.floor((level && level.time || 0) * 6) % 2 === 0;
+        ctx.fillStyle = pulse ? '#38f0ff' : '#80ffff';
+        ctx.fillRect(x, 6, 8, 8);
+        ctx.fillStyle = '#005878';
+        ctx.fillRect(x + 2, 8, 4, 4);
+        ctx.fillStyle = '#fcfcfc';
+        ctx.fillRect(x + 2, 8, 2, 2);
       }
 
       var p = g.power ? G.powerups.get(g.power) : null;
