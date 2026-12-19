@@ -134,4 +134,75 @@
     rect(ctx, '#d82020', 15, 4, 1, 6); rect(ctx, '#d82020', 16, 4, 5, 3);          // flag
     rect(ctx, BLACK, 15, 3, 1, 8);
   });
+
+  // ---- Space World icons (transparent background so they float in space!) ----
+  def('warppad', 16, 16, function (ctx, f) {
+    disc(ctx, '#000', 8, 8, 7);
+    disc(ctx, '#2860a8', 8, 8, 6);
+    disc(ctx, f ? '#60f8ff' : '#30b8e8', 8, 8, 4);
+    disc(ctx, '#fcfcfc', 8, 8, f ? 2 : 1.5);
+  }, 2);
+
+  def('level5', 16, 16, function (ctx) {                 // Moon Landing (cratered moon)
+    disc(ctx, BLACK, 8, 8, 7.5);
+    disc(ctx, '#b8c4dc', 8, 8, 6.5);
+    disc(ctx, '#dce6f8', 6, 6, 3.5);
+    disc(ctx, '#7c88a8', 10, 10, 2); disc(ctx, '#7c88a8', 5, 11, 1.5); disc(ctx, '#7c88a8', 11, 5, 1.2);
+  });
+  def('level6', 16, 16, function (ctx) {                 // Orbital Station (satellite)
+    rect(ctx, BLACK, 0, 5, 16, 6);
+    rect(ctx, '#2870d8', 1, 6, 4, 4); rect(ctx, '#2870d8', 11, 6, 4, 4);
+    rect(ctx, '#68b8ff', 2, 7, 2, 2); rect(ctx, '#68b8ff', 12, 7, 2, 2);
+    rect(ctx, BLACK, 5, 3, 6, 10);
+    rect(ctx, '#d0d8ec', 6, 4, 4, 8);
+    rect(ctx, '#38e8ff', 7, 6, 2, 2);
+    rect(ctx, '#f84040', 7, 10, 2, 1);
+  });
+  def('level7', 16, 16, function (ctx) {                 // Ringed Belt (ringed planet)
+    rect(ctx, '#f8d070', 0, 7, 16, 2);
+    disc(ctx, BLACK, 8, 8, 5.5);
+    disc(ctx, '#c860e0', 8, 8, 4.5);
+    disc(ctx, '#f0a8ff', 7, 6, 2);
+    rect(ctx, '#f8e8a0', 1, 9, 14, 1);
+  });
+  def('level8', 32, 32, function (ctx) {                 // Star Fortress (alien citadel)
+    function spire(x, top) {
+      rect(ctx, BLACK, x, top, 8, 30 - top);
+      rect(ctx, '#586890', x + 1, top + 1, 6, 28 - top);
+      rect(ctx, '#88a0cc', x + 1, top + 1, 2, 28 - top);
+      rect(ctx, '#38f0ff', x + 3, top + 4, 2, 4);
+    }
+    spire(2, 6); spire(22, 6);
+    rect(ctx, BLACK, 8, 10, 16, 20);
+    rect(ctx, '#445478', 9, 11, 14, 18);
+    rect(ctx, '#7088b8', 9, 11, 14, 2);
+    // glowing dome core + red portal
+    disc(ctx, BLACK, 16, 9, 6); disc(ctx, '#38d0ff', 16, 9, 5); disc(ctx, '#fcfcfc', 14, 7, 2);
+    rect(ctx, BLACK, 12, 19, 8, 11); rect(ctx, '#d82038', 13, 20, 6, 10);
+    rect(ctx, '#ff8040', 14, 23, 4, 7);
+  });
+
+  // Animated pixel rocket (24x36), 2 exhaust frames
+  def('rocket', 24, 36, function (ctx, f) {
+    // fins
+    rect(ctx, BLACK, 2, 20, 6, 10); rect(ctx, '#d82020', 3, 21, 4, 8);
+    rect(ctx, BLACK, 16, 20, 6, 10); rect(ctx, '#d82020', 17, 21, 4, 8);
+    // body
+    rect(ctx, BLACK, 6, 6, 12, 22);
+    rect(ctx, '#f0f4ff', 7, 7, 10, 20);
+    rect(ctx, '#c0cce0', 14, 7, 3, 20);
+    // red nose cone
+    rect(ctx, BLACK, 8, 3, 8, 4); rect(ctx, BLACK, 10, 0, 4, 4);
+    rect(ctx, '#e82020', 9, 4, 6, 3); rect(ctx, '#e82020', 11, 1, 2, 3);
+    rect(ctx, '#ff7878', 9, 4, 2, 2);
+    // round cockpit window
+    disc(ctx, BLACK, 12, 14, 4); disc(ctx, '#38c8ff', 12, 14, 3); disc(ctx, '#fcfcfc', 11, 13, 1);
+    // red base stripe
+    rect(ctx, '#e82020', 7, 24, 10, 3);
+    // exhaust flame (when flying!)
+    var fl = f ? 8 : 5;
+    rect(ctx, '#f86810', 8, 28, 8, fl);
+    rect(ctx, '#f8d830', 10, 28, 4, fl - 2);
+    rect(ctx, '#fcfcfc', 11, 28, 2, Math.max(1, fl - 4));
+  }, 2);
 })();

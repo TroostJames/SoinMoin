@@ -322,6 +322,15 @@
     }
 
     collectPowerup(kind) {
+      if (kind === 'oneup') {
+        G.game.lives += 1;
+        G.audio.sfx('oneup');
+        if (G.level) {
+          G.level.spawn('popup', { x: this.cx, y: this.y - 4, text: '1UP', color: '#ff4848', altColor: '#fcfcfc' });
+        }
+        G.events.emit('oneUp', { lives: G.game.lives });
+        return;
+      }
       if (kind === 'grow') G.game.big = true; else G.game.power = kind;
       this.syncSize();
       var def = G.powerups.get(kind);

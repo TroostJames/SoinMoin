@@ -52,6 +52,41 @@
     stone(ctx, '#8890a0', '#585c70', '#b0b8c8', '#202030');
     rect(ctx, '#c8d0e0', 0, 0, 16, 2); rect(ctx, '#202030', 0, 2, 16, 1);
   });
+  // Space moon rock: cool indigo-silver regolith with small craters and cyan rim
+  function moonRock(ctx) {
+    rect(ctx, '#383c5c', 0, 0, 16, 16);
+    rect(ctx, '#282a44', 0, 15, 16, 1); rect(ctx, '#282a44', 15, 0, 1, 16);
+    // little craters
+    rect(ctx, '#202238', 3, 4, 4, 3); rect(ctx, '#586088', 4, 6, 3, 1);
+    rect(ctx, '#202238', 10, 9, 3, 3); rect(ctx, '#586088', 11, 11, 2, 1);
+    specks(ctx, '#6874a0', [[1, 2], [9, 3], [6, 11], [2, 13], [13, 5]]);
+    specks(ctx, '#80e8ff', [[12, 2], [4, 12]]);
+  }
+  tile('ground.space', moonRock);
+  tile('ground.top.space', function (ctx) {
+    moonRock(ctx);
+    rect(ctx, '#7084b8', 0, 0, 16, 3);
+    rect(ctx, '#a8d8ff', 0, 0, 16, 1);
+    rect(ctx, '#181a30', 0, 3, 16, 1);
+  });
+  // Space station hull plating: bright sci-fi steel with rivets & cyan light strip
+  function hullPlate(ctx) {
+    rect(ctx, '#4c5a78', 0, 0, 16, 16);
+    rect(ctx, '#1c2438', 0, 0, 16, 1); rect(ctx, '#1c2438', 0, 15, 16, 1);
+    rect(ctx, '#1c2438', 0, 0, 1, 16); rect(ctx, '#1c2438', 15, 0, 1, 16);
+    rect(ctx, '#7888aa', 1, 1, 14, 1); rect(ctx, '#7888aa', 1, 1, 1, 14);
+    rect(ctx, '#34405c', 2, 14, 13, 1); rect(ctx, '#34405c', 14, 2, 1, 13);
+    specks(ctx, '#a8c0e0', [[2, 2], [13, 2], [2, 13], [13, 13]]);
+    rect(ctx, '#303a52', 5, 6, 6, 4);
+    rect(ctx, '#40d8ff', 6, 7, 4, 2);
+  }
+  tile('ground.station', hullPlate);
+  tile('ground.top.station', function (ctx) {
+    hullPlate(ctx);
+    rect(ctx, '#b8d0f0', 0, 0, 16, 2);
+    rect(ctx, '#38e8ff', 0, 2, 16, 1);
+    rect(ctx, '#101828', 0, 3, 16, 1);
+  });
 
   // ---------------- brick ----------------
   function brick(ctx, base, light, dark, mortar) {
@@ -67,6 +102,8 @@
   tile('brick', function (ctx) { brick(ctx, '#d05820', '#f08848', '#903008', '#201008'); });
   tile('brick.underground', function (ctx) { brick(ctx, '#5870b8', '#88a0e0', '#34448c', '#101830'); });
   tile('brick.castle', function (ctx) { brick(ctx, '#7c8498', '#a8b0c4', '#505870', '#181c28'); });
+  tile('brick.space', function (ctx) { brick(ctx, '#6850a8', '#9880e0', '#3c2c70', '#141028'); });
+  tile('brick.station', function (ctx) { brick(ctx, '#586c8c', '#88a4cc', '#344058', '#141c2c'); });
 
   // ---------------- question block: 4 frames of shimmer ----------------
   var QMARK = [
@@ -164,6 +201,23 @@
   tile('treetop.mid', function (ctx) { canopy(ctx, false, false); });
   tile('treetop.right', function (ctx) { canopy(ctx, false, true); });
   tile('treetop.single', function (ctx) { canopy(ctx, true, true); });
+  // Glowing hover-pad one-way platforms for space & station levels
+  function hoverPad(ctx, leftEdge, rightEdge, body, hi, glow) {
+    var x0 = leftEdge ? 1 : 0, x1 = rightEdge ? 15 : 16;
+    rect(ctx, BLACK, x0, 0, x1 - x0, 8);
+    rect(ctx, body, x0 + (leftEdge ? 1 : 0), 1, x1 - x0 - (leftEdge ? 1 : 0) - (rightEdge ? 1 : 0), 6);
+    rect(ctx, hi, x0 + (leftEdge ? 1 : 0), 1, x1 - x0 - (leftEdge ? 1 : 0) - (rightEdge ? 1 : 0), 2);
+    rect(ctx, glow, x0 + (leftEdge ? 2 : 0), 5, x1 - x0 - (leftEdge ? 4 : 0), 2);
+    for (var x = 2; x < 14; x += 4) if (x >= x0 && x + 2 <= x1) rect(ctx, '#fcfcfc', x, 7, 2, 1);
+  }
+  tile('treetop.left.space', function (ctx) { hoverPad(ctx, true, false, '#6070a8', '#b8d8ff', '#40e8ff'); });
+  tile('treetop.mid.space', function (ctx) { hoverPad(ctx, false, false, '#6070a8', '#b8d8ff', '#40e8ff'); });
+  tile('treetop.right.space', function (ctx) { hoverPad(ctx, false, true, '#6070a8', '#b8d8ff', '#40e8ff'); });
+  tile('treetop.single.space', function (ctx) { hoverPad(ctx, true, true, '#6070a8', '#b8d8ff', '#40e8ff'); });
+  tile('treetop.left.station', function (ctx) { hoverPad(ctx, true, false, '#4c6084', '#c8e0ff', '#f8b830'); });
+  tile('treetop.mid.station', function (ctx) { hoverPad(ctx, false, false, '#4c6084', '#c8e0ff', '#f8b830'); });
+  tile('treetop.right.station', function (ctx) { hoverPad(ctx, false, true, '#4c6084', '#c8e0ff', '#f8b830'); });
+  tile('treetop.single.station', function (ctx) { hoverPad(ctx, true, true, '#4c6084', '#c8e0ff', '#f8b830'); });
   tile('trunk', function (ctx) {
     rect(ctx, BLACK, 4, 0, 8, 16);
     rect(ctx, '#a06830', 5, 0, 6, 16);

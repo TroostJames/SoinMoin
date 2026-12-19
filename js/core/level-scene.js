@@ -70,6 +70,9 @@
         this.player = new G.Entity({ type: 'player' });
       }
       this.placeAtTile(this.player, start.x, start.y);
+      if (data.gravityScale && data.gravityScale !== 1) {
+        this.player.gravity = Math.round(G.CONFIG.GRAVITY * data.gravityScale);
+      }
       this.player.active = true;
       this.camera.follow(this.player.cx, this.player.cy, this.map, 0, true);
     }
@@ -114,8 +117,9 @@
       if (d.item) {
         this.map.set(tx, ty, 'U');
         this.map.addBump(tx, ty);
+        var kind = Math.random() < (G.CONFIG.ONE_UP_CHANCE || 0) ? 'oneup' : d.item;
         G.audio.sfx('powerup_appear');
-        this.spawn('mushroom', { x: tx * T, y: ty * T, kind: d.item, fromBlock: true });
+        this.spawn('mushroom', { x: tx * T, y: ty * T, kind: kind, fromBlock: true });
       } else if (d.breakable && G.game.big) {
         this.breakTile(tx, ty);
       } else {
@@ -152,7 +156,9 @@
 
     bossDefeated(boss) {
       G.events.emit('bossDefeated', { boss: boss, id: this.id });
-      if (this.data.afterBoss === 'complete') { var self = this; this.after(2, function () { self.complete(); }); }
+      var self = this;
+      if (this.data.afterBoss === 'complete') { this.after(2, function () { self.complete(); }); }
+      else if (this.data.afterBoss === 'win') { this.after(2, function () { self.win(); }); }
     }
 
     win() {

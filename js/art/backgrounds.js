@@ -180,4 +180,102 @@
     // gloom toward the floor
     rect(ctx, 'rgba(0,0,0,0.25)', 0, GROUND_Y - 24, W, 24);
   });
+
+  // ---------------- space: deep starfield, ringed planet, distant Earth, shooting stars ----------------
+  function ringedPlanetPic() {
+    return pic('ringplanet', 64, 40, function (c) {
+      // back ring half
+      c.save(); c.translate(32, 20); c.scale(1, 0.32);
+      disc(c, '#f8d080', 0, 0, 26); disc(c, '#060818', 0, 0, 19);
+      c.restore();
+      // planet body
+      disc(c, '#000', 32, 20, 14);
+      disc(c, '#e89048', 32, 20, 13);
+      disc(c, '#f8c070', 29, 16, 8);
+      c.fillStyle = '#c86030'; c.fillRect(21, 21, 22, 3); c.fillRect(23, 14, 18, 2);
+      // front ring band
+      c.save(); c.translate(32, 20); c.scale(1, 0.32);
+      c.fillStyle = '#f8d890'; c.fillRect(-26, 2, 52, 4);
+      c.restore();
+    });
+  }
+  function earthPic() {
+    return pic('earth', 24, 24, function (c) {
+      disc(c, '#2868e8', 12, 12, 10);
+      disc(c, '#40b848', 9, 9, 4); disc(c, '#40b848', 15, 14, 3); disc(c, '#40b848', 13, 8, 2);
+      c.fillStyle = '#fcfcfc'; c.fillRect(6, 7, 5, 1); c.fillRect(12, 16, 4, 1);
+      disc(c, '#88d0ff', 9, 7, 2);
+    });
+  }
+  G.backgrounds.register('space', function (ctx, cam, time) {
+    var cx = cam.x || 0;
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#040614'); g.addColorStop(0.6, '#0b1030'); g.addColorStop(1, '#1a1240');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // soft nebula glow
+    ctx.fillStyle = 'rgba(110, 60, 190, 0.14)'; ctx.fillRect(0, 110, W, 60);
+    ctx.fillStyle = 'rgba(40, 150, 220, 0.10)'; ctx.fillRect(0, 30, W, 48);
+    // far & near twinkling stars
+    for (var i = 0; i < 48; i++) {
+      var sx = mod(i * 53 - cx * (i % 2 ? 0.08 : 0.16), W + 8) - 4;
+      var sy = (i * 37) % (H - 20);
+      var tw = Math.sin(time * (2 + (i % 3)) + i * 1.3);
+      if (tw < -0.5) continue;
+      var col = i % 5 === 0 ? '#a8e8ff' : i % 7 === 0 ? '#f8e880' : '#fcfcfc';
+      rect(ctx, col, Math.round(sx), sy, i % 9 === 0 && tw > 0.4 ? 2 : 1, i % 9 === 0 && tw > 0.4 ? 2 : 1);
+    }
+    // distant Earth and ringed planet
+    ctx.drawImage(earthPic(), Math.round(mod(48 - cx * 0.03, 360) - 30), 28);
+    ctx.drawImage(ringedPlanetPic(), Math.round(mod(185 - cx * 0.05, 420) - 64), 38);
+    // occasional shooting star
+    var st = mod(time, 5.5);
+    if (st < 0.7) {
+      var px = Math.round(240 - st * 260), py = Math.round(18 + st * 95);
+      rect(ctx, '#fcfcfc', px, py, 2, 2);
+      rect(ctx, '#88e0ff', px + 2, py - 1, 5, 1);
+      rect(ctx, 'rgba(136,224,255,0.4)', px + 7, py - 2, 6, 1);
+    }
+  });
+
+  // ---------------- station: metallic hull corridor with huge starry viewport windows ----------------
+  function stationWallPic() {
+    return pic('stationwall', 32, 32, function (c) {
+      c.fillStyle = '#182038'; c.fillRect(0, 0, 32, 32);
+      c.fillStyle = '#243050'; c.fillRect(1, 1, 30, 30);
+      c.fillStyle = '#304068'; c.fillRect(1, 1, 30, 1);
+      c.fillStyle = '#141a2e'; c.fillRect(0, 16, 32, 1);
+      c.fillStyle = '#50648c'; c.fillRect(3, 3, 1, 1); c.fillRect(28, 3, 1, 1); c.fillRect(3, 28, 1, 1); c.fillRect(28, 28, 1, 1);
+    });
+  }
+  function viewportPic() {
+    return pic('stationview', 48, 56, function (c) {
+      c.fillStyle = '#0c1020'; c.fillRect(0, 0, 48, 56);
+      c.fillStyle = '#405078'; c.fillRect(2, 2, 44, 52);
+      c.fillStyle = '#040614'; c.fillRect(5, 5, 38, 46);
+      // stars visible outside the hull window
+      c.fillStyle = '#fcfcfc';
+      [[10, 12], [22, 10], [35, 16], [14, 28], [28, 24], [38, 34], [12, 42], [26, 44]].forEach(function (p) {
+        c.fillRect(p[0], p[1], 1, 1);
+      });
+      disc(c, '#3878e8', 30, 32, 6);
+      disc(c, '#60d070', 29, 31, 2.5);
+      c.fillStyle = '#304068'; c.fillRect(23, 5, 2, 46); c.fillRect(5, 27, 38, 2);
+    });
+  }
+  G.backgrounds.register('station', function (ctx, cam, time) {
+    var cx = cam.x || 0;
+    var wall = stationWallPic();
+    var off = mod(cx * 0.4, 32);
+    for (var y = 0; y < H; y += 32) for (var x = -off; x < W; x += 32) ctx.drawImage(wall, Math.round(x), y);
+    stampRow(ctx, viewportPic(), cx * 0.35, 112, 44, 20);
+    // blinking control panel LEDs along the wall
+    for (var i = 0; i < 6; i++) {
+      var lx = Math.round(mod(i * 64 + 8 - cx * 0.4, 384) - 20);
+      var on = Math.floor(time * 3 + i) % 2 === 0;
+      rect(ctx, '#0c1020', lx, 120, 12, 8);
+      rect(ctx, on ? '#38f0ff' : '#185060', lx + 2, 122, 3, 2);
+      rect(ctx, on ? '#f85050' : '#f8d030', lx + 7, 122, 3, 2);
+    }
+    rect(ctx, 'rgba(0,0,0,0.3)', 0, GROUND_Y - 16, W, 16);
+  });
 })();

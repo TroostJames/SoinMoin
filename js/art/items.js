@@ -82,6 +82,16 @@
     'kppppprrpprrpppk',
     'kkkkkkkkkkkkkkkk'
   ]);
+  mush('mush.oneup', pal({ r: '#e82020', s: '#fcfcfc', d: '#b01010' }), [
+    '.....kkkkkk.....',
+    '...kkrrssrrkk...',
+    '..krrrssssrrrk..',
+    '.kssrrssssrrssk.',
+    '.kssrrrrrrrrssk.',
+    'krrrrrrssrrrrrrk',
+    'kddrrrssssrrrddk',
+    'kkkkkkkkkkkkkkkk'
+  ]);
 
   // ---------- shots ----------
   G.sprites.defineCanvas('shot.cloud', 12, 10, function (ctx, f) {

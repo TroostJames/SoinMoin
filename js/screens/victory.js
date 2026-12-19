@@ -35,16 +35,26 @@
       if (this.t > 2 && G.input.anyPressed()) G.scenes.go('title');
     },
     draw: function (ctx) {
-      ctx.fillStyle = '#101040'; ctx.fillRect(0, 0, G.W, G.H);
+      ctx.fillStyle = '#080828'; ctx.fillRect(0, 0, G.W, G.H);
+      // twinkling victory starfield
+      for (var st = 0; st < 36; st++) {
+        if (Math.sin(this.t * 3 + st) < -0.5) continue;
+        ctx.fillStyle = st % 5 === 0 ? '#88e8ff' : '#fcfcfc';
+        ctx.fillRect((st * 53 + 11) % G.W, (st * 29 + 7) % 184, 1, 1);
+      }
       for (var i = 0; i < this.sparks.length; i++) {
         var s = this.sparks[i];
         ctx.fillStyle = s.c; ctx.fillRect(Math.round(s.x), Math.round(s.y), 2, 2);
       }
-      ctx.fillStyle = '#38a038'; ctx.fillRect(0, 190, G.W, 50);
+      // lunar surface celebration
+      ctx.fillStyle = '#383c5c'; ctx.fillRect(0, 190, G.W, 50);
+      ctx.fillStyle = '#88b8ff'; ctx.fillRect(0, 190, G.W, 3);
       var f = Math.floor(this.t * 4) % 2;
-      drawFigure(ctx, G.game.hero + '.stand', 88, 158, 0, '#f8d830');
-      drawFigure(ctx, 'oin.cheer', 136, 158, f, '#f07818');
-      G.text(ctx, 'YOU SAVED OIN!', G.W / 2, 40, '#f8d830', { align: 'center', scale: 2, shadow: '#000' });
+      G.sprites.draw(ctx, 'map.rocket', 24, 154, { frame: f });
+      drawFigure(ctx, G.game.hero + '.stand', 92, 158, 0, '#f8d830');
+      drawFigure(ctx, 'oin.cheer', 140, 158, f, '#f07818');
+      G.text(ctx, 'GALAXY SAVED!', G.W / 2, 34, '#60f0ff', { align: 'center', scale: 2, shadow: '#000' });
+      G.text(ctx, 'YOU SAVED OIN & SPACE!', G.W / 2, 64, '#f8d830', { align: 'center', shadow: '#000' });
       G.text(ctx, 'THANK YOU ' + String(G.game.hero).toUpperCase() + '!', G.W / 2, 124, '#fff', { align: 'center', shadow: '#000' });
       if (this.t > 2 && Math.floor(this.t * 2) % 2 === 0) {
         G.text(ctx, G.input.touch ? 'PRESS JUMP' : 'PRESS ENTER', G.W / 2, 214, '#fff', { align: 'center', shadow: '#000' });

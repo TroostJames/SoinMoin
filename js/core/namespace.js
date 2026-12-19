@@ -16,6 +16,7 @@ window.G = window.G || {};
     TILE: 16,          // one tile = 16x16 pixels
     STEP: 1 / 60,      // fixed update step in seconds (60 updates / second)
     START_LIVES: 10,
+    ONE_UP_CHANCE: 0.25, // chance a ? block pops out a red 1-UP mushroom
     GRAVITY: 900,      // pixels / second^2   (default for entities)
     MAX_FALL: 420      // pixels / second     (terminal falling speed)
   };

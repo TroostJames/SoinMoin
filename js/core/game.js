@@ -76,9 +76,17 @@
       G.scenes.go('map', { justBeaten: id });
     },
 
-    // Called after Oin is rescued.
+    // Called after beating level 4 (rocket to space!) or winning the final space level.
     winGame: function () {
-      game.beaten[game.levelId] = true;
+      var id = game.levelId;
+      game.beaten[id] = true;
+      game.checkpoint = null;
+      if (id === '4') {
+        game.unlocked = Math.max(game.unlocked, 5);
+        G.events.emit('rocketLaunch');
+        G.scenes.go('rocket');
+        return;
+      }
       G.events.emit('victory');
       G.scenes.go('victory');
     },

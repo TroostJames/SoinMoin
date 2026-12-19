@@ -230,6 +230,23 @@
     { wave: 'noise', vol: 0.05, notes: repeat('K 4, H 4, S 4, H 4', 8) }
   ] });
 
+  // ================================================================= SPACE  (sparkly, cosmic adventure)
+  var spProg = 'Am F C G Am F Dm E';
+  G.synth.addSong('space', { bpm: 138, tracks: [
+    { wave: 'pulse', duty: 0.25, vol: 0.16, gate: 0.85, notes: [
+      'E5 8, A5 8, C6 8, B5 8, A5 4, E5 4',
+      'F5 8, A5 8, C6 8, E6 8, C6 4, A5 4',
+      'G5 8, C6 8, E6 8, D6 8, C6 4, G5 4',
+      'D5 8, G5 8, B5 8, D6 8, B5 2',
+      'A5 8, C6 8, E6 8, C6 8, B5 8, A5 8, E5 4',
+      'C6 8, A5 8, F5 8, A5 8, C6 4, F5 4',
+      'D5 8, F5 8, A5 8, D6 8, C6 4, A5 4',
+      'B5 4, G#5 4, E5 4, R 4' ].join(', ') },
+    { wave: 'pulse', duty: 0.125, vol: 0.08, gate: 0.5, notes: stabs(spProg) },
+    { wave: 'tri', vol: 0.32, gate: 0.85, notes: bounceBass(spProg) },
+    { wave: 'noise', vol: 0.06, notes: [BEAT, BEAT, BEAT, BEAT, BEAT, BEAT, BEAT, FILL].join(', ') }
+  ] });
+
   // ================================================================= JINGLES (play once)
   G.synth.addSong('levelclear', { bpm: 150, loop: false, tracks: [
     { wave: 'pulse', duty: 0.5, vol: 0.17, gate: 0.9, notes:

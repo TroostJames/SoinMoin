@@ -56,6 +56,10 @@
     run(bus, t, [523, 659, 784, 1047, 784, 1047, 1319, 1568], 0.05, { duty: 0.5, vol: 0.14, hold: 0.7 });
   });
 
+  add('oneup', function (bus, t) {
+    run(bus, t, [659, 784, 1319, 1047, 1175, 1568], 0.065, { duty: 0.25, vol: 0.16, dur: 0.12, hold: 0.75 });
+  });
+
   add('hurt', function (bus, t) {
     tone(bus, { duty: 0.125, f0: 520, f1: 110, t: t, dur: 0.35, vol: 0.18, hold: 0.5, vib: [30, 0.03] });
     noise(bus, { type: 'bandpass', f0: 1200, t: t, dur: 0.1, vol: 0.12 });
@@ -119,5 +123,15 @@
 
   add('pause', function (bus, t) {
     run(bus, t, [660, 440], 0.07, { duty: 0.25, vol: 0.12, dur: 0.1, hold: 0.7 });
+  });
+
+  add('beep', function (bus, t) {
+    tone(bus, { duty: 0.5, f0: 880, t: t, dur: 0.12, vol: 0.15, hold: 0.75 });
+  });
+
+  add('launch', function (bus, t) {
+    noise(bus, { type: 'lowpass', f0: 2600, f1: 300, t: t, dur: 1.6, vol: 0.42 });
+    tone(bus, { wave: 'saw', f0: 120, f1: 520, t: t, dur: 1.4, vol: 0.12, hold: 0.65 });
+    tone(bus, { wave: 'tri', f0: 65, f1: 220, t: t, dur: 1.3, vol: 0.25, hold: 0.7 });
   });
 })();

@@ -26,14 +26,20 @@
 (function () {
   'use strict';
 
-  var THEME_MUSIC = { overworld: 'overworld', underground: 'underground', treetops: 'treetops', castle: 'castle' };
-  var THEME_BG = { overworld: '#5c94fc', underground: '#000000', treetops: '#8cc8fc', castle: '#000000' };
+  var THEME_MUSIC = {
+    overworld: 'overworld', underground: 'underground', treetops: 'treetops', castle: 'castle',
+    space: 'space', station: 'space'
+  };
+  var THEME_BG = {
+    overworld: '#5c94fc', underground: '#000000', treetops: '#8cc8fc', castle: '#000000',
+    space: '#060818', station: '#0a0e22'
+  };
 
   var all = {};
 
   G.levels = {
-    // Story order shown on the overworld map.
-    order: ['1', '2', '3', '4'],
+    // Story order shown on the Earth (1-4) and Space (5-8) maps.
+    order: ['1', '2', '3', '4', '5', '6', '7', '8'],
 
     register: function (id, data) {
       id = String(id);

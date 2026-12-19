@@ -30,8 +30,9 @@
   G.powerups.register('double', { name: 'DOUBLE' });     // clones are managed by player.syncClones()
   G.powerups.register('triple', { name: 'TRIPLE' });
   G.powerups.register('destroyer', { name: 'DESTROYER', onUse: shootFromAllBodies('destroyer') });
+  G.powerups.register('oneup', { name: '1UP' });
 
-  var COLORS = { grow: '#f878a8', cloud: '#fcfcfc', double: '#20a020', triple: '#2050d0', destroyer: '#101010' };
+  var COLORS = { grow: '#f878a8', cloud: '#fcfcfc', double: '#20a020', triple: '#2050d0', destroyer: '#101010', oneup: '#e82020' };
 
   class Mushroom extends G.Entity {
     constructor(props) {
@@ -67,4 +68,27 @@
     }
   }
   G.entities.register('mushroom', Mushroom);
+
+  class Popup extends G.Entity {
+    constructor(props) {
+      super(props);
+      this.text = props.text || '';
+      this.color = props.color || '#fcfcfc';
+      this.altColor = props.altColor || null;
+      this.life = props.life || 1.0;
+      this.vy = props.vy != null ? props.vy : -36;
+      this.gravity = 0;
+      this.solid = false;
+      this.z = 30;
+    }
+    update(dt) {
+      this.y += this.vy * dt;
+      if (this.age >= this.life) this.remove = true;
+    }
+    draw(ctx, cam) {
+      var col = (this.altColor && Math.floor(this.age * 10) % 2 === 1) ? this.altColor : this.color;
+      G.text(ctx, this.text, Math.round(this.x) - cam.ox, Math.round(this.y) - cam.oy, col, { align: 'center', shadow: '#000' });
+    }
+  }
+  G.entities.register('popup', Popup);
 })();
