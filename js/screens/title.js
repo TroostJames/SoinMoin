@@ -60,6 +60,7 @@
         if (picked && Math.floor(this.t * 3) % 2 === 0) G.text(ctx, '>', cx - 34, 170, '#fff', { shadow: '#000' });
       }
       G.text(ctx, G.input.touch ? '< > CHOOSE   JUMP = START' : '< > CHOOSE   ENTER = START', G.W / 2, 214, '#fff', { align: 'center', shadow: '#000' });
+      G.text(ctx, 'V2', G.W - 6, G.H - 12, '#f8d830', { align: 'right', shadow: '#000' });
     }
   });
 })();
