@@ -17,11 +17,12 @@
     { id: 4, label: 'VENUS',   color: '#ffe048', bg: '#684010' },
     { id: 5, label: 'OCEAN',   color: '#40f0ff', bg: '#0c4868' }
   ];
-  var TAB_W = 48, TAB_H = 14, TAB_GAP = 2;
+  var TAB_W = 48, TAB_H = 12, TAB_GAP = 2;
   var TAB_X0 = Math.round((G.W - (WORLDS.length * TAB_W + (WORLDS.length - 1) * TAB_GAP)) / 2);
-  var TAB_Y = 174;
-  var CRAZY_X = 56, CRAZY_Y = 192, CRAZY_W = 144, CRAZY_H = 14;
-  var MINI_X = 56, MINI_Y = 209, MINI_W = 144, MINI_H = 14;
+  var TAB_Y = 160;
+  var CRAZY_X = 56, CRAZY_Y = 176, CRAZY_W = 144, CRAZY_H = 12;
+  var MINI_X = 56, MINI_Y = 192, MINI_W = 144, MINI_H = 12;
+  var BOSS_X = 56, BOSS_Y = 208, BOSS_W = 144, BOSS_H = 12;
   var RAINBOW = ['#ff3868', '#ff9820', '#ffe838', '#40f080', '#38d8ff', '#a858ff'];
 
   function drawHeroBox(ctx, i, x, y) {
@@ -70,11 +71,19 @@
           return;
         }
         // Tap/click the MINI GAMES button right under Crazy Land!
-        if (pt.y >= MINI_Y - 1 && pt.y <= MINI_Y + MINI_H + 2 && pt.x >= MINI_X - 4 && pt.x <= MINI_X + MINI_W + 4) {
+        if (pt.y >= MINI_Y - 1 && pt.y <= MINI_Y + MINI_H + 1 && pt.x >= MINI_X - 4 && pt.x <= MINI_X + MINI_W + 4) {
           if (G.audio && G.audio.unlock) G.audio.unlock();
           G.audio.sfx('confirm');
           G.game.hero = HEROES[self.sel];
           G.scenes.go('minigames');
+          return;
+        }
+        // Tap/click the BOSS ARENA button right under Mini Games!
+        if (pt.y >= BOSS_Y - 1 && pt.y <= BOSS_Y + BOSS_H + 2 && pt.x >= BOSS_X - 4 && pt.x <= BOSS_X + BOSS_W + 4) {
+          if (G.audio && G.audio.unlock) G.audio.unlock();
+          G.audio.sfx('roar');
+          G.game.hero = HEROES[self.sel];
+          G.scenes.go('bosses');
           return;
         }
         // Click/tap a world tab
@@ -110,27 +119,32 @@
       this.t += dt;
       if (G.input.pressed('left') || G.input.pressed('right')) { this.sel = 1 - this.sel; G.audio.sfx('select'); }
       if (G.input.pressed('down') || G.input.pressed('power')) {
-        if (this.focus === 'mini') { this.focus = 'world'; this.worldIdx = 0; }
+        if (this.focus === 'boss') { this.focus = 'world'; this.worldIdx = 0; }
+        else if (this.focus === 'mini') this.focus = 'boss';
         else if (this.focus === 'crazy') this.focus = 'mini';
         else if (this.worldIdx === WORLDS.length - 1) this.focus = 'crazy';
         else this.worldIdx++;
         G.audio.sfx('select');
       }
       if (G.input.pressed('up')) {
-        if (this.focus === 'mini') this.focus = 'crazy';
+        if (this.focus === 'boss') this.focus = 'mini';
+        else if (this.focus === 'mini') this.focus = 'crazy';
         else if (this.focus === 'crazy') { this.focus = 'world'; this.worldIdx = WORLDS.length - 1; }
-        else if (this.worldIdx === 0) this.focus = 'mini';
+        else if (this.worldIdx === 0) this.focus = 'boss';
         else this.worldIdx--;
         G.audio.sfx('select');
       }
       if (G.input.anyPressed()) {
-        G.audio.sfx('confirm');
+        G.audio.sfx(this.focus === 'boss' ? 'roar' : 'confirm');
         if (this.focus === 'crazy') {
           G.game.hero = HEROES[this.sel];
           G.scenes.go('crazyland');
         } else if (this.focus === 'mini') {
           G.game.hero = HEROES[this.sel];
           G.scenes.go('minigames');
+        } else if (this.focus === 'boss') {
+          G.game.hero = HEROES[this.sel];
+          G.scenes.go('bosses');
         } else {
           G.game.newGame(HEROES[this.sel], WORLDS[this.worldIdx].id);
         }
@@ -154,6 +168,14 @@
         for (var mi = 0; mi < 26; mi++) {
           ctx.fillStyle = mi % 2 ? '#80f8ff' : '#ffe840';
           ctx.fillRect((mi * 49 + 7) % G.W, (mi * 31 + 5) % 180, 2, 2);
+        }
+      } else if (this.focus === 'boss') {
+        var bg = ctx.createLinearGradient(0, 0, 0, G.H);
+        bg.addColorStop(0, '#280408'); bg.addColorStop(0.6, '#701018'); bg.addColorStop(1, '#c83010');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, G.W, G.H);
+        for (var bi = 0; bi < 24; bi++) {
+          ctx.fillStyle = bi % 2 ? '#ffe840' : '#ff5820';
+          ctx.fillRect((bi * 53 + Math.round(this.t * 14)) % G.W, (G.H - ((bi * 29 + Math.round(this.t * 32)) % G.H)), 2, 2);
         }
       } else if (w.id === 2) {
         ctx.fillStyle = '#080c28'; ctx.fillRect(0, 0, G.W, G.H);
@@ -220,19 +242,19 @@
       G.text(ctx, 'OH NO TOOK OIN! GO SAVE HER!', G.W / 2, 74, '#fff', { align: 'center', shadow: '#000' });
 
       for (var i = 0; i < 2; i++) {
-        var cx = 80 + i * 96, y = 144;
+        var cx = 80 + i * 96, y = 136;
         var picked = this.sel === i;
         var hop = picked ? -Math.abs(Math.round(Math.sin(this.t * 6) * 4)) : 0;
         var name = HEROES[i];
         var ok = G.sprites.draw(ctx, name + (picked ? '.walk' : '.stand'), cx - 24, y - 48 + hop, { scale: 3, frame: Math.floor(this.t * 6) % 2 });
         if (!ok) ok = G.sprites.draw(ctx, name + '.stand', cx - 24, y - 48 + hop, { scale: 3 });
         if (!ok) drawHeroBox(ctx, i, cx - 16, y - 32 + hop);
-        G.text(ctx, name.toUpperCase(), cx, 148, picked ? '#fff' : '#b0b0b0', { align: 'center', shadow: '#000' });
-        if (picked && Math.floor(this.t * 3) % 2 === 0) G.text(ctx, '>', cx - 34, 148, '#fff', { shadow: '#000' });
+        G.text(ctx, name.toUpperCase(), cx, 140, picked ? '#fff' : '#b0b0b0', { align: 'center', shadow: '#000' });
+        if (picked && Math.floor(this.t * 3) % 2 === 0) G.text(ctx, '>', cx - 34, 140, '#fff', { shadow: '#000' });
       }
 
       // World selector bar
-      G.text(ctx, 'START WORLD', G.W / 2, 163, '#f8d830', { align: 'center', shadow: '#000' });
+      G.text(ctx, 'START WORLD', G.W / 2, 150, '#f8d830', { align: 'center', shadow: '#000' });
       for (var wi = 0; wi < WORLDS.length; wi++) {
         var wd = WORLDS[wi];
         var tx = TAB_X0 + wi * (TAB_W + TAB_GAP);
@@ -241,7 +263,7 @@
         ctx.fillRect(tx - 1, TAB_Y - 1, TAB_W + 2, TAB_H + 2);
         ctx.fillStyle = active ? wd.bg : '#1c1c28';
         ctx.fillRect(tx, TAB_Y, TAB_W, TAB_H);
-        G.text(ctx, wd.label, tx + TAB_W / 2, TAB_Y + 4, active ? '#fff' : '#909098', { align: 'center', shadow: '#000' });
+        G.text(ctx, wd.label, tx + TAB_W / 2, TAB_Y + 3, active ? '#fff' : '#909098', { align: 'center', shadow: '#000' });
       }
 
       // Glowing rainbow CRAZY LAND button!
@@ -251,7 +273,7 @@
       ctx.fillRect(CRAZY_X - 2, CRAZY_Y - 1, CRAZY_W + 4, CRAZY_H + 2);
       ctx.fillStyle = czOn ? '#601090' : '#240840';
       ctx.fillRect(CRAZY_X, CRAZY_Y, CRAZY_W, CRAZY_H);
-      G.text(ctx, '* CRAZY LAND! *', G.W / 2, CRAZY_Y + 4, czOn ? '#ffe840' : rCol, { align: 'center', shadow: '#000' });
+      G.text(ctx, '* CRAZY LAND! *', G.W / 2, CRAZY_Y + 3, czOn ? '#ffe840' : rCol, { align: 'center', shadow: '#000' });
 
       // MINI GAMES button right under Crazy Land!
       var mnOn = this.focus === 'mini';
@@ -259,10 +281,18 @@
       ctx.fillRect(MINI_X - 2, MINI_Y - 1, MINI_W + 4, MINI_H + 2);
       ctx.fillStyle = mnOn ? '#104090' : '#0c1c44';
       ctx.fillRect(MINI_X, MINI_Y, MINI_W, MINI_H);
-      G.text(ctx, '* MINI GAMES *', G.W / 2, MINI_Y + 4, mnOn ? '#ffe840' : '#80f8ff', { align: 'center', shadow: '#000' });
+      G.text(ctx, '* MINI GAMES *', G.W / 2, MINI_Y + 3, mnOn ? '#ffe840' : '#80f8ff', { align: 'center', shadow: '#000' });
+
+      // BOSS ARENA button right under Mini Games!
+      var bsOn = this.focus === 'boss';
+      ctx.fillStyle = bsOn ? '#fff' : '#ff4848';
+      ctx.fillRect(BOSS_X - 2, BOSS_Y - 1, BOSS_W + 4, BOSS_H + 2);
+      ctx.fillStyle = bsOn ? '#881018' : '#380810';
+      ctx.fillRect(BOSS_X, BOSS_Y, BOSS_W, BOSS_H);
+      G.text(ctx, '* BOSS ARENA *', G.W / 2, BOSS_Y + 3, bsOn ? '#ffe840' : '#ff9860', { align: 'center', shadow: '#000' });
 
       G.text(ctx, G.input.touch ? 'TAP A MODE TO PLAY!' : 'UP/DOWN=MODE  ENTER=START', G.W / 2 - 6, 229, '#fff', { align: 'center', shadow: '#000' });
-      G.text(ctx, 'V7', G.W - 5, G.H - 12, '#f8d830', { align: 'right', shadow: '#000' });
+      G.text(ctx, 'V8', G.W - 5, G.H - 12, '#f8d830', { align: 'right', shadow: '#000' });
     }
   });
 })();
