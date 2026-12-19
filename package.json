@@ -1,0 +1,16 @@
+{
+  "name": "soin-moin-adventures",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Soin & Moin Adventures — retro HTML5 canvas platformer",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js",
+    "lint": "node --check server.js && find js -name '*.js' -print0 | xargs -0 -n1 node --check"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

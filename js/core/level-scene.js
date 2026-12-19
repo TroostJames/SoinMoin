@@ -1,0 +1,260 @@
+/*
+ * level-scene.js  (CORE)
+ * ----------------------
+ * Runs one level. While a level is being played, `G.level` is the live G.Level:
+ *
+ *   G.level.id, .data, .theme, .time        info
+ *   G.level.map                             the G.TileMap
+ *   G.level.player                          the G.Player
+ *   G.level.entities                        every other entity (enemies, items, shots, fx)
+ *   G.level.camera                          the G.Camera
+ *   G.level.lockInput                       true during cutscenes: player must ignore input
+ *
+ *   G.level.add(entity)                     add an already-built entity
+ *   G.level.spawn(type, props)              create by type at pixel props.x / props.y (top-left)
+ *   G.level.spawnAtTile(type, tx, ty, props) create with feet on tile (tx, ty), centred
+ *   G.level.enemies()                       living enemies (array)
+ *   G.level.bumpTile(tx, ty, who)           something hit this tile from below
+ *   G.level.breakTile(tx, ty, force)        break a brick (force = destroyer: any destroyable)
+ *   G.level.after(seconds, fn)              run fn later (paused with the level)
+ *   G.level.playerDied()                    start the "Oh no, I died" sequence
+ *   G.level.complete()                      level clear -> map
+ *   G.level.bossDefeated(boss)              see data.afterBoss
+ *   G.level.win()                           Oin rescued -> victory screen
+ *
+ * Optional hooks other files can provide:
+ *   G.backgrounds.register(theme, function (ctx, cam, time) {...})   (art task)
+ *   G.hud = { draw(ctx, level) }                                     (screens task)
+ */
+(function () {
+  'use strict';
+  var T = G.TILE;
+
+  // ---- background painters per theme (art task fills these in) ----
+  var bgs = {};
+  G.backgrounds = {
+    register: function (theme, fn) { bgs[theme] = fn; },
+    draw: function (theme, ctx, cam, time) { if (bgs[theme]) G.util.safe('background ' + theme, bgs[theme], null, [ctx, cam, time]); }
+  };
+
+  G.Level = class Level {
+    constructor(id) {
+      var data = G.levels.get(id);
+      this.id = id;
+      this.data = data;
+      this.theme = data.theme;
+      this.map = new G.TileMap(data.map.slice());
+      this.entities = [];
+      this.timers = [];
+      this.time = 0;
+      this.state = 'play';       // play | dying | complete | win
+      this.stateTimer = 0;
+      this.paused = false;
+      this.lockInput = false;
+      this.camera = new G.Camera();
+
+      G.level = this;            // entities may look at G.level while being created
+
+      // Spawn everything listed in the level.
+      var self = this;
+      data.entities.forEach(function (s) { self.spawnAtTile(s.type, s.x, s.y, s); });
+
+      // The player (from the player task). Restart at a checkpoint if we reached one.
+      var start = data.start;
+      var cp = G.game.checkpoint;
+      if (cp && cp.levelId === id) start = cp;
+      if (G.Player) {
+        this.player = new G.Player({ type: 'player' });
+      } else {
+        G.errorOnce('no G.Player', 'js/player/player.js did not define G.Player');
+        this.player = new G.Entity({ type: 'player' });
+      }
+      this.placeAtTile(this.player, start.x, start.y);
+      this.player.active = true;
+      this.camera.follow(this.player.cx, this.player.cy, this.map, 0, true);
+    }
+
+    // ---------- spawning ----------
+    add(e) { if (e) this.entities.push(e); return e; }
+
+    spawn(type, props) {
+      var e = G.entities.create(type, props);
+      if (!e) return null;
+      if (props && props.x != null) e.x = props.x;
+      if (props && props.y != null) e.y = props.y;
+      e.active = true;
+      return this.add(e);
+    }
+
+    spawnAtTile(type, tx, ty, props) {
+      var e = G.entities.create(type, props);
+      if (!e) return null;
+      this.placeAtTile(e, tx, ty);
+      return this.add(e);
+    }
+
+    placeAtTile(e, tx, ty) {
+      e.tx = tx; e.ty = ty;
+      e.x = tx * T + (T - e.w) / 2;
+      e.y = (ty + 1) * T - e.h;
+    }
+
+    enemies() { return this.entities.filter(function (e) { return e.isEnemy && e.alive; }); }
+
+    after(seconds, fn) { this.timers.push({ t: seconds, fn: fn }); }
+
+    // ---------- blocks ----------
+    bumpTile(tx, ty, who) {
+      var d = this.map.def(tx, ty);
+      if (!d) return;
+      // Knock out enemies standing on top of the block.
+      var zone = { x: tx * T, y: ty * T - 4, w: T, h: 4 };
+      this.enemies().forEach(function (e) { if (G.util.overlap(e, zone)) e.hitBy('bump', who); });
+
+      if (d.item) {
+        this.map.set(tx, ty, 'U');
+        this.map.addBump(tx, ty);
+        G.audio.sfx('powerup_appear');
+        this.spawn('mushroom', { x: tx * T, y: ty * T, kind: d.item, fromBlock: true });
+      } else if (d.breakable && G.game.big) {
+        this.breakTile(tx, ty);
+      } else {
+        if (d.breakable) this.map.addBump(tx, ty);
+        G.audio.sfx('bump');
+      }
+    }
+
+    breakTile(tx, ty, force) {
+      var d = this.map.def(tx, ty);
+      if (!d || !(d.breakable || (force && d.destroyable))) return false;
+      this.map.set(tx, ty, '.');
+      G.audio.sfx('break');
+      for (var i = 0; i < 4; i++) {
+        this.spawn('debris', { x: tx * T + (i % 2) * 8, y: ty * T + (i < 2 ? 0 : 8), vx: (i % 2 ? 1 : -1) * 70, vy: i < 2 ? -320 : -220 });
+      }
+      return true;
+    }
+
+    // ---------- story events ----------
+    playerDied() {
+      if (this.state !== 'play') return;
+      this.state = 'dying'; this.stateTimer = 3.0;
+      G.audio.jingle('died');
+      G.events.emit('playerDied');
+    }
+
+    complete() {
+      if (this.state !== 'play') return;
+      this.state = 'complete'; this.stateTimer = 3.0; this.lockInput = true;
+      G.audio.jingle('levelclear');
+      G.events.emit('levelComplete', { id: this.id });
+    }
+
+    bossDefeated(boss) {
+      G.events.emit('bossDefeated', { boss: boss, id: this.id });
+      if (this.data.afterBoss === 'complete') { var self = this; this.after(2, function () { self.complete(); }); }
+    }
+
+    win() {
+      if (this.state !== 'play') return;
+      this.state = 'win'; this.stateTimer = 5.0; this.lockInput = true;
+      G.audio.jingle('victory');
+    }
+
+    // ---------- loop ----------
+    update(dt) {
+      if (this.state === 'play' && G.input.pressed('start')) {
+        this.paused = !this.paused;
+        G.audio.sfx('pause');
+      }
+      if (this.paused) return;
+      this.time += dt;
+      this.map.update(dt);
+
+      var p = this.player;
+      G.util.safe('player.update', p.update, p, [dt]);
+      // Boss rooms: if the camera is locked, the player can't walk out of view.
+      if (this.camera.minX != null && !p.dead) {
+        p.x = G.util.clamp(p.x, this.camera.minX, this.camera.maxX + G.W - p.w);
+      }
+
+      if (this.state !== 'dying') {
+        var cam = this.camera;
+        for (var i = 0; i < this.entities.length; i++) {
+          var e = this.entities[i];
+          if (!e.active && (e.alwaysActive || e.isOnScreen(cam, 48))) e.active = true;
+          if (!e.active || e.remove) continue;
+          e.age += dt;
+          try { e.update(dt); } catch (err) { G.errorOnce('update ' + e.type, err); e.remove = true; }
+          if (e.y > this.map.pxH + 64) e.remove = true;
+        }
+        this.entities = this.entities.filter(function (e) { return !e.remove; });
+
+        for (var k = this.timers.length - 1; k >= 0; k--) {
+          var tm = this.timers[k];
+          tm.t -= dt;
+          if (tm.t <= 0) { this.timers.splice(k, 1); G.util.safe('level.after', tm.fn); }
+        }
+        this.camera.follow(p.cx, p.cy, this.map, dt);
+      }
+
+      if (this.state !== 'play') {
+        this.stateTimer -= dt;
+        if (this.stateTimer <= 0) {
+          var s = this.state; this.state = 'done';
+          if (s === 'dying') G.game.onPlayerDied();
+          else if (s === 'complete') G.game.completeLevel();
+          else if (s === 'win') G.game.winGame();
+        }
+      }
+    }
+
+    draw(ctx) {
+      var cam = this.camera;
+      ctx.fillStyle = this.data.bg;
+      ctx.fillRect(0, 0, G.W, G.H);
+      G.backgrounds.draw(this.theme, ctx, cam, this.time);
+      this.map.draw(ctx, cam, this.theme, this.time);
+
+      var list = this.entities.filter(function (e) { return e.active; });
+      list.push(this.player);
+      list.sort(function (a, b) { return a.z - b.z; });
+      for (var i = 0; i < list.length; i++) {
+        G.util.safe('draw ' + list[i].type, list[i].draw, list[i], [ctx, cam]);
+      }
+
+      if (G.debug.hitboxes) {
+        ctx.strokeStyle = '#0f0';
+        list.forEach(function (e) { ctx.strokeRect(Math.round(e.x) - cam.ox + 0.5, Math.round(e.y) - cam.oy + 0.5, e.w - 1, e.h - 1); });
+      }
+
+      if (G.hud && G.hud.draw) G.util.safe('hud.draw', G.hud.draw, G.hud, [ctx, this]);
+      else G.text(ctx, G.game.hero + '  @x' + G.game.lives, 8, 8, '#fff', { shadow: '#000' });
+
+      if (this.paused) {
+        ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, G.W, G.H);
+        G.text(ctx, 'PAUSED', G.W / 2, 110, '#fff', { align: 'center', scale: 2 });
+      }
+    }
+  };
+
+  G.level = null;
+
+  G.scenes.register('level', {
+    enter: function (params) {
+      try {
+        G.level = new G.Level(params.id);
+      } catch (e) {
+        G.errorOnce('building level ' + params.id, e);
+        G.level = null;
+        G.scenes.go('map');
+        return;
+      }
+      G.audio.playMusic(G.level.data.music);
+      G.events.emit('levelStart', { id: params.id });
+    },
+    exit: function () { G.level = null; },
+    update: function (dt) { if (G.level) G.level.update(dt); },
+    draw: function (ctx) { if (G.level) G.level.draw(ctx); }
+  });
+})();

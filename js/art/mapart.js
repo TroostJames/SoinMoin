@@ -1,0 +1,137 @@
+/*
+ * mapart.js  (TASK A owns this file)
+ * ----------------------------------
+ * Overworld map pieces (16x16, the castle is 32x32). Every piece paints its own grass
+ * so the map can be built from a plain grid without see-through gaps.
+ */
+(function () {
+  'use strict';
+
+  var BLACK = '#000000', GRASS = '#58c038', GRASS_DARK = '#38a020', PATH = '#f0d090', PATH_DARK = '#c89850';
+  function rect(ctx, col, x, y, w, h) { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }
+  function px(ctx, col, x, y) { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); }
+  function disc(ctx, col, cx, cy, r) {
+    for (var y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++)
+      for (var x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++)
+        if ((x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy) <= r * r) px(ctx, col, x, y);
+  }
+  function def(name, w, h, fn, frames) { G.sprites.defineCanvas('map.' + name, w, h, fn, frames || 1); }
+
+  function grass(ctx) {
+    rect(ctx, GRASS, 0, 0, 16, 16);
+    [[2, 3], [3, 3], [11, 2], [8, 8], [9, 8], [3, 12], [13, 11], [14, 11], [6, 14]].forEach(function (p) { px(ctx, GRASS_DARK, p[0], p[1]); });
+    px(ctx, '#a0e878', 12, 6); px(ctx, '#a0e878', 5, 9);
+  }
+  def('grass', 16, 16, grass);
+
+  def('water', 16, 16, function (ctx, f) {
+    rect(ctx, '#3070e8', 0, 0, 16, 16);
+    var o = f * 4;
+    [[2, 4], [10, 10], [6, 14]].forEach(function (p) {
+      rect(ctx, '#a0c8ff', (p[0] + o) % 14, p[1], 3, 1);
+      rect(ctx, '#a0c8ff', (p[0] + o) % 14 + 1, p[1] - 1, 1, 1);
+    });
+  }, 2);
+
+  function pathCommon(ctx, horizontal) {
+    grass(ctx);
+    if (horizontal) {
+      rect(ctx, BLACK, 0, 4, 16, 8); rect(ctx, PATH, 0, 5, 16, 6);
+      rect(ctx, PATH_DARK, 0, 10, 16, 1);
+      px(ctx, PATH_DARK, 4, 7); px(ctx, PATH_DARK, 11, 8);
+    } else {
+      rect(ctx, BLACK, 4, 0, 8, 16); rect(ctx, PATH, 5, 0, 6, 16);
+      rect(ctx, PATH_DARK, 10, 0, 1, 16);
+      px(ctx, PATH_DARK, 7, 4); px(ctx, PATH_DARK, 8, 11);
+    }
+  }
+  def('path.h', 16, 16, function (ctx) { pathCommon(ctx, true); });
+  def('path.v', 16, 16, function (ctx) { pathCommon(ctx, false); });
+
+  def('tree', 16, 16, function (ctx) {
+    grass(ctx);
+    rect(ctx, BLACK, 7, 10, 3, 5); rect(ctx, '#a06830', 7, 10, 2, 5);
+    disc(ctx, BLACK, 8, 6, 7); disc(ctx, '#208020', 8, 6, 6);
+    disc(ctx, '#38b038', 7, 5, 4.5); disc(ctx, '#70d860', 6, 4, 2);
+  });
+
+  def('rock', 16, 16, function (ctx) {
+    grass(ctx);
+    for (var y = 3; y < 15; y++) {
+      var half = Math.round((y - 2) * 0.62);
+      rect(ctx, BLACK, 8 - half - 1, y, half * 2 + 2, 1);
+    }
+    for (var y2 = 4; y2 < 14; y2++) {
+      var h2 = Math.round((y2 - 2) * 0.62);
+      rect(ctx, '#a8a8b8', 8 - h2, y2, h2 * 2, 1);
+      rect(ctx, '#e0e0ec', 8 - h2, y2, Math.max(1, Math.round(h2 / 2)), 1);
+      rect(ctx, '#686880', 8 + Math.round(h2 * 0.5), y2, Math.round(h2 * 0.5), 1);
+    }
+  });
+
+  // A green pipe seen from the front, poking out of the grass (the hero travels through these).
+  def('pipe', 16, 16, function (ctx) {
+    grass(ctx);
+    rect(ctx, BLACK, 1, 1, 14, 14);
+    rect(ctx, '#38c040', 2, 2, 12, 12);
+    rect(ctx, '#a0f0a0', 3, 2, 2, 12); rect(ctx, '#78e080', 5, 2, 2, 12);
+    rect(ctx, '#209028', 11, 2, 3, 12);
+    rect(ctx, BLACK, 1, 5, 14, 1);             // rim line
+    rect(ctx, '#107018', 2, 12, 12, 2);
+  });
+
+  // path crossing / stop: a round stepping stone
+  def('node', 16, 16, function (ctx) {
+    grass(ctx);
+    disc(ctx, BLACK, 8, 8, 6); disc(ctx, PATH, 8, 8, 5); disc(ctx, '#fcf0d0', 7, 7, 2.5);
+  });
+  def('node.done', 16, 16, function (ctx) {
+    grass(ctx);
+    disc(ctx, BLACK, 8, 8, 6); disc(ctx, '#f8d030', 8, 8, 5);
+    // little white star
+    rect(ctx, '#fcfcfc', 7, 5, 2, 6); rect(ctx, '#fcfcfc', 5, 7, 6, 2);
+  });
+
+  // ---- level icons (each sits on grass) ----
+  def('level1', 16, 16, function (ctx) {                 // sunny hill with a smile
+    grass(ctx);
+    disc(ctx, BLACK, 8, 14, 8); disc(ctx, '#38b030', 8, 14, 7); disc(ctx, '#70d860', 6, 10, 3);
+    rect(ctx, BLACK, 5, 9, 1, 2); rect(ctx, BLACK, 10, 9, 1, 2);
+    rect(ctx, BLACK, 6, 12, 4, 1); px(ctx, BLACK, 5, 11); px(ctx, BLACK, 10, 11);
+    rect(ctx, '#38b030', 0, 14, 16, 2);
+    rect(ctx, BLACK, 5, 9, 1, 2);
+  });
+  def('level2', 16, 16, function (ctx) {                 // cave in a rocky hill
+    grass(ctx);
+    disc(ctx, BLACK, 8, 15, 8); disc(ctx, '#9090a8', 8, 15, 7); disc(ctx, '#c0c0d4', 5, 9, 2.5);
+    disc(ctx, BLACK, 8, 15, 4); rect(ctx, BLACK, 4, 12, 8, 4);
+    rect(ctx, '#181830', 5, 11, 6, 2);
+    px(ctx, '#fcfcfc', 7, 13); px(ctx, '#fcfcfc', 9, 13);       // glowing eyes inside
+  });
+  def('level3', 16, 16, function (ctx) {                 // one big tree
+    grass(ctx);
+    rect(ctx, BLACK, 6, 8, 4, 8); rect(ctx, '#a06830', 7, 8, 2, 8);
+    disc(ctx, BLACK, 8, 6, 8); disc(ctx, '#189838', 8, 6, 7);
+    disc(ctx, '#38c850', 6, 4, 4); disc(ctx, '#88f088', 5, 3, 1.5);
+    px(ctx, '#d82020', 10, 8); px(ctx, '#d82020', 4, 9); px(ctx, '#f8d030', 11, 4);   // fruit
+  });
+  def('level4', 32, 32, function (ctx) {                 // Oh No's castle
+    rect(ctx, GRASS, 0, 0, 32, 32);
+    [[3, 28], [27, 26], [14, 30]].forEach(function (p) { px(ctx, GRASS_DARK, p[0], p[1]); });
+    function tower(x, top) {
+      rect(ctx, BLACK, x, top, 8, 32 - top); rect(ctx, '#6c7088', x + 1, top + 1, 6, 31 - top);
+      rect(ctx, '#9498b0', x + 1, top + 1, 2, 31 - top);
+      for (var i = 0; i < 3; i++) rect(ctx, BLACK, x + i * 3, top - 2, 2, 2);   // battlements
+      rect(ctx, BLACK, x + 3, top + 5, 2, 4);
+    }
+    tower(2, 8); tower(22, 8);
+    rect(ctx, BLACK, 8, 12, 16, 20); rect(ctx, '#7c8098', 9, 13, 14, 19); rect(ctx, '#a4a8c0', 9, 13, 14, 2);
+    for (var i = 0; i < 4; i++) rect(ctx, BLACK, 9 + i * 4, 10, 3, 3);
+    // gate with red glow and Oh No's white horns on the roof
+    rect(ctx, BLACK, 12, 20, 8, 12); rect(ctx, '#d02010', 13, 21, 6, 11);
+    rect(ctx, '#f87030', 14, 24, 4, 8);
+    rect(ctx, '#fcfcfc', 6, 2, 1, 5); rect(ctx, '#fcfcfc', 5, 4, 1, 2); rect(ctx, '#fcfcfc', 25, 2, 1, 5); rect(ctx, '#fcfcfc', 26, 4, 1, 2);
+    rect(ctx, '#d82020', 15, 4, 1, 6); rect(ctx, '#d82020', 16, 4, 5, 3);          // flag
+    rect(ctx, BLACK, 15, 3, 1, 8);
+  });
+})();

@@ -1,0 +1,345 @@
+/*
+ * player.js  (TASK B owns this file)
+ * ----------------------------------
+ * The hero. Two classes live here:
+ *
+ *   G.PlayerBody  one running, jumping, sword-swinging body (movement, stomp, sword).
+ *   G.Player      the real player = a PlayerBody that also reads the keyboard,
+ *                 owns the clone bodies (clones.js) and handles getting hurt.
+ *
+ * Clones (Double / Triple power) are extra PlayerBodies fed the SAME commands, so
+ * they mirror every move. PUBLIC CONTRACT (ARCHITECTURE section 7) is kept:
+ *   new G.Player(props), update, draw, x y w h cx cy, dead, hurt(source),
+ *   collectPowerup(kind), onHeadBump(tx, ty), respects G.level.lockInput,
+ *   calls G.level.playerDied() exactly once.
+ */
+(function () {
+  'use strict';
+  var I = G.input;
+  var T = G.TILE;
+
+  // ---- feel numbers (pixels / second). Tweak these to change how he moves! ----
+  var WALK_SPEED = 95, RUN_SPEED = 140;   // run kicks in after holding a direction a bit
+  var RUN_AFTER = 0.45;                   // seconds of holding before running
+  var GROUND_ACCEL = 800, AIR_ACCEL = 520;
+  var GROUND_FRICTION = 900, AIR_FRICTION = 250;
+  var SKID_DECEL = 1400;                  // turning around quickly
+  var JUMP_SPEED = 365;                   // ~4.5 tiles when held
+  var RUN_JUMP_BONUS = 25;
+  var JUMP_CUT = 0.45;                    // let go of jump early = small hop
+  var COYOTE = 0.1;                       // can still jump just after leaving a ledge
+  var JUMP_BUFFER = 0.12;                 // jump pressed just before landing still counts
+  var STOMP_BOUNCE = 230, STOMP_BOUNCE_HELD = 340;
+  var SWORD_TIME = 0.2, SWORD_COOLDOWN = 0.25;
+  var HURT_FLICKER = 2;                   // seconds of invulnerability after a hit
+  var CORNER_FORGIVE = 5;                 // px: slide around a block corner when jumping
+
+  // Is any solid tile inside this pixel rectangle?
+  function rectSolid(x, y, w, h) {
+    var map = G.level && G.level.map; if (!map) return false;
+    for (var ty = Math.floor(y / T); ty <= Math.floor((y + h - 0.01) / T); ty++)
+      for (var tx = Math.floor(x / T); tx <= Math.floor((x + w - 0.01) / T); tx++)
+        if (map.isSolid(tx, ty)) return true;
+    return false;
+  }
+
+  // =====================================================================
+  class PlayerBody extends G.Entity {
+    constructor(props) {
+      super(props);
+      this.z = 10;
+      this.invuln = 0;        // seconds of flicker after getting hit
+      this.coyote = 0;
+      this.jumpBuffer = 0;
+      this.swordTime = 0;     // > 0 while the sword is out
+      this.swordCool = 0;
+      this.swordHit = [];     // enemies already hit by this swing
+      this.stompGrace = 0;    // brief safety after a stomp bounce
+      this.runTime = 0;
+      this.prevBottom = 0;
+      this.w = 12; this.h = 15;
+      this.syncSize();
+    }
+
+    get owner() { return this.ownerPlayer || this; }
+
+    // Big or small? (reads G.game.big) Keeps the feet in the same place.
+    syncSize() {
+      var w = G.game.big ? 24 : 12, h = G.game.big ? 30 : 15;
+      if (w === this.w && h === this.h) return;
+      var nx = this.x + (this.w - w) / 2, ny = this.y + this.h - h;
+      if (w > this.w && G.level && G.level.map) {      // growing: don't get stuck in a wall
+        var shifts = [0, -3, 3, -6, 6, -9, 9, -12, 12];
+        for (var i = 0; i < shifts.length; i++) {
+          if (!rectSolid(nx + shifts[i], ny, w, h)) { nx += shifts[i]; break; }
+        }
+      }
+      this.x = nx; this.y = ny; this.w = w; this.h = h;
+    }
+
+    // One step of movement + sword + contact with enemies.
+    // cmd = { dir, jumpPressed, jumpHeld, jumpReleased, sword }  (all zero when locked)
+    step(dt, cmd) {
+      this.age += dt;
+      if (this.invuln > 0) this.invuln -= dt;
+      if (this.stompGrace > 0) this.stompGrace -= dt;
+      if (this.swordCool > 0) this.swordCool -= dt;
+      this.syncSize();
+      this.prevBottom = this.y + this.h;
+
+      this.runAndJump(dt, cmd);
+      this.cornerCorrection(dt);
+      this.applyGravity(dt);
+      this.moveAndCollide(dt);
+
+      this.doSword(dt, cmd);
+      this.touchEnemies();
+      this.checkHazards();
+    }
+
+    runAndJump(dt, cmd) {
+      var dir = cmd.dir;
+      if (dir) {
+        this.runTime = (Math.sign(this.vx) === dir || this.vx === 0) ? this.runTime + dt : 0;
+        var top = this.runTime > RUN_AFTER ? RUN_SPEED : WALK_SPEED;
+        var turning = this.vx * dir < -40;                // moving the other way: skid
+        var accel = turning && this.onGround ? SKID_DECEL : this.onGround ? GROUND_ACCEL : AIR_ACCEL;
+        if (Math.abs(this.vx) > top && Math.sign(this.vx) === dir) accel = GROUND_FRICTION;  // slow down gently
+        this.vx = G.util.approach(this.vx, dir * top, accel * dt);
+        this.facing = dir;
+      } else {
+        this.runTime = 0;
+        this.vx = G.util.approach(this.vx, 0, (this.onGround ? GROUND_FRICTION : AIR_FRICTION) * dt);
+      }
+
+      this.coyote = this.onGround ? COYOTE : this.coyote - dt;
+      this.jumpBuffer = cmd.jumpPressed ? JUMP_BUFFER : this.jumpBuffer - dt;
+      if (this.jumpBuffer > 0 && this.coyote > 0) {
+        this.vy = -(JUMP_SPEED + (Math.abs(this.vx) > WALK_SPEED + 5 ? RUN_JUMP_BONUS : 0));
+        this.coyote = 0; this.jumpBuffer = 0;
+        this.jumping = true;
+        if (!this.isClone) G.audio.sfx('jump');
+      }
+      if (this.jumping && !cmd.jumpHeld && this.vy < -120) { this.vy *= JUMP_CUT; this.jumping = false; }
+      if (this.vy >= 0) this.jumping = false;
+    }
+
+    // Bonked the very edge of a block while jumping? Slide around it instead of stopping.
+    cornerCorrection(dt) {
+      var map = G.level && G.level.map;
+      if (!map || this.vy >= 0) return;
+      var ty = Math.floor((this.y + this.vy * dt) / T);
+      var lt = Math.floor(this.x / T), rt = Math.floor((this.x + this.w - 0.01) / T);
+      if (rt - lt !== 1) return;
+      var bodyRow = Math.floor(this.y / T);
+      if (map.isSolid(lt, ty) && !map.isSolid(rt, ty) && !map.isSolid(rt, bodyRow)) {
+        var d = (lt + 1) * T - this.x;
+        if (d <= CORNER_FORGIVE) this.x += d;
+      } else if (map.isSolid(rt, ty) && !map.isSolid(lt, ty) && !map.isSolid(lt, bodyRow)) {
+        var d2 = this.x + this.w - rt * T;
+        if (d2 <= CORNER_FORGIVE) this.x -= d2;
+      }
+    }
+
+    swordBox() {
+      var len = G.game.big ? 24 : 16;
+      return { x: this.facing > 0 ? this.x + this.w : this.x - len, y: this.y, w: len, h: this.h };
+    }
+
+    doSword(dt, cmd) {
+      if (cmd.sword && this.swordCool <= 0) {
+        this.swordTime = SWORD_TIME; this.swordCool = SWORD_COOLDOWN; this.swordHit = [];
+        if (!this.isClone) G.audio.sfx('sword');
+      }
+      if (this.swordTime <= 0) return;
+      this.swordTime -= dt;
+      var box = this.swordBox(), self = this;
+      G.level.enemies().forEach(function (e) {
+        if (self.swordHit.indexOf(e) >= 0 || !G.util.overlap(box, e)) return;
+        self.swordHit.push(e);
+        e.hitBy('sword', self);
+      });
+    }
+
+    // Stomp from above, otherwise get hurt.
+    touchEnemies() {
+      var self = this;
+      G.level.enemies().forEach(function (e) {
+        if (!self.overlaps(e) || self.owner.dead || self.removed) return;
+        var fromAbove = self.vy > 0 && self.prevBottom <= e.y + 8;
+        if (fromAbove && e.stompable) {
+          e.hitBy('stomp', self);
+          self.vy = I.down('jump') ? -STOMP_BOUNCE_HELD : -STOMP_BOUNCE;
+          self.stompGrace = 0.2;
+          if (!self.isClone) G.audio.sfx('stomp');
+        } else if (e.hurtsPlayer && self.stompGrace <= 0) {
+          self.hurt(e);
+        }
+      });
+    }
+
+    checkHazards() {
+      var map = G.level.map;
+      if (map.rectIsDeadly(this.x, this.y, this.w, this.h) || this.y > map.pxH + 16) this.owner.killBody(this);
+    }
+
+    onHeadBump(tx, ty) { G.level.bumpTile(tx, ty, this); }
+
+    hurt(source) { this.owner.hurtBody(this, source); }
+
+    // Which sprite pose are we in?
+    pose() {
+      var hero = G.game.hero;
+      var anim = this.swordTime > 0 && G.sprites.has(hero + '.swing') ? 'swing' :
+                 !this.onGround ? 'jump' : Math.abs(this.vx) > 10 ? 'walk' : 'stand';
+      return hero + '.' + anim;
+    }
+
+    draw(ctx, cam) {
+      if (this.invuln > 0 && Math.floor(this.invuln * 20) % 2 === 0) return;   // flicker
+      var hero = G.game.hero, big = G.game.big, name = this.pose();
+      var opts = { flipX: this.facing < 0, scale: big ? 2 : 1, frame: G.sprites.frameAt(name, this.age, 10) };
+      if (this.isClone) opts.alpha = 0.8;
+      if (!this.drawSprite(ctx, cam, name, opts)) {
+        // Placeholder: orange hat, yellow overalls, boots colored per hero.
+        var x = Math.round(this.x) - cam.ox, y = Math.round(this.y) - cam.oy, w = this.w, h = this.h;
+        ctx.fillStyle = '#f8d830'; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#f07818'; ctx.fillRect(x, y, w, Math.ceil(h / 4));
+        ctx.fillStyle = hero === 'moin' ? '#20a020' : '#d82020'; ctx.fillRect(x, y + h - Math.ceil(h / 5), w, Math.ceil(h / 5));
+        ctx.fillStyle = '#000'; ctx.fillRect(this.facing > 0 ? x + w - 4 : x + 2, y + Math.ceil(h / 4) + 1, 2, 2);
+      }
+      if (this.swordTime > 0) this.drawSword(ctx, cam);
+    }
+
+    drawSword(ctx, cam) {
+      var scale = G.game.big ? 2 : 1, len = 16 * scale;
+      var sx = Math.round(this.facing > 0 ? this.x + this.w : this.x - len) - cam.ox;
+      var sy = Math.round(this.y + this.h - len) - cam.oy;
+      if (!G.sprites.draw(ctx, 'fx.sword', sx, sy, { flipX: this.facing < 0, scale: scale })) {
+        ctx.fillStyle = '#e0e0ff';
+        ctx.fillRect(sx, Math.round(this.y + this.h / 2 - 1) - cam.oy, len, 3);
+      }
+    }
+  }
+  G.PlayerBody = PlayerBody;
+
+  // =====================================================================
+  class Player extends PlayerBody {
+    constructor(props) {
+      super(props);
+      this.dead = false;
+      this.clones = [];          // extra bodies (clones.js)
+      this.clonesSynced = false;
+    }
+
+    update(dt) {
+      if (this.dead) {            // death hop: up, then fall off the screen
+        this.age += dt;
+        this.vy += G.CONFIG.GRAVITY * dt;
+        this.y += this.vy * dt;
+        return;
+      }
+      var locked = G.level.lockInput;
+      var cmd = {
+        dir: locked ? 0 : I.axisX(),
+        jumpPressed: !locked && I.pressed('jump'),
+        jumpHeld: !locked && I.down('jump'),
+        sword: !locked && I.pressed('sword')
+      };
+
+      if (!this.clonesSynced) { this.clonesSynced = true; this.syncClones(true); }
+
+      // Z = use power-up (cloud / destroyer shoot; double / triple are passive)
+      if (!locked && I.pressed('power') && G.game.power) {
+        var def = G.powerups.get(G.game.power);
+        if (def && def.onUse) G.util.safe('power ' + G.game.power, def.onUse, def, [this]);
+      }
+
+      this.step(dt, cmd);
+      var list = this.clones.slice();
+      for (var i = 0; i < list.length; i++) {
+        if (!list[i].removed && !this.dead) list[i].stepClone(dt, cmd);
+      }
+    }
+
+    // --- all living bodies (the player first, then the clones) ---
+    bodies() { return [this].concat(this.clones); }
+
+    // --- getting hit ---
+    hurt(source) { this.hurtBody(this, source); }
+
+    hurtBody(body, source) {
+      if (this.dead || body.invuln > 0) return;
+      if (this.clones.length > 0) {            // with clones, the hit body just vanishes
+        this.loseBody(body);
+      } else if (G.game.big || G.game.power) {
+        G.game.big = false; G.game.power = null;
+        this.syncSize();
+        this.invuln = HURT_FLICKER;
+        G.audio.sfx('hurt');
+        G.events.emit('powerChanged', { power: null, big: false });
+        G.events.emit('playerHurt', { source: source });
+      } else {
+        this.die();
+      }
+    }
+
+    // Lava or a pit got this body. Clones just vanish; the last body really dies.
+    killBody(body) {
+      if (this.dead) return;
+      if (this.clones.length > 0) this.loseBody(body); else this.die();
+    }
+
+    // Remove one body. If it was the original, the first clone takes over its job.
+    loseBody(body) {
+      if (G.clones) G.clones.poof(body);
+      G.audio.sfx('clone');
+      if (body === this) {
+        var c = this.clones.shift();
+        this.x = c.x; this.y = c.y; this.vx = c.vx; this.vy = c.vy; this.facing = c.facing;
+        this.onGround = c.onGround; this.swordTime = c.swordTime; this.coyote = c.coyote;
+        this.jumping = c.jumping;
+        c.removed = true; c.remove = true;
+      } else {
+        body.removed = true; body.remove = true;
+        this.clones.splice(this.clones.indexOf(body), 1);
+      }
+      // Everyone gets a moment of safety so one enemy can't eat all the clones at once.
+      this.bodies().forEach(function (b) { b.invuln = 1; });
+      this.clonesNow = this.clones.length;
+      G.game.power = this.clones.length === 0 ? null : this.clones.length === 1 ? 'double' : 'triple';
+      G.events.emit('powerChanged', { power: G.game.power, big: G.game.big });
+      G.events.emit('playerHurt', { clone: true });
+    }
+
+    die() {
+      if (this.dead) return;
+      this.dead = true;
+      this.vx = 0; this.vy = -330;
+      this.clones.forEach(function (c) { c.removed = true; c.remove = true; });
+      this.clones = [];
+      G.level.playerDied();
+    }
+
+    collectPowerup(kind) {
+      if (kind === 'grow') G.game.big = true; else G.game.power = kind;
+      this.syncSize();
+      var def = G.powerups.get(kind);
+      if (def && def.onCollect) G.util.safe('collect ' + kind, def.onCollect, def, [this]);
+      this.syncClones(false);
+      G.audio.sfx('powerup');
+      G.events.emit('powerChanged', { power: G.game.power, big: G.game.big });
+    }
+
+    // Make the number of clones match G.game.power (double = 1, triple = 2, else 0).
+    syncClones(quiet) {
+      if (G.clones) G.clones.sync(this, quiet);
+    }
+
+    draw(ctx, cam) {
+      this.clones.forEach(function (c) { c.draw(ctx, cam); });
+      super.draw(ctx, cam);
+    }
+  }
+  G.Player = Player;
+})();

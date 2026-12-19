@@ -1,0 +1,250 @@
+/*
+ * items.js  (TASK A owns this file)
+ * ---------------------------------
+ * Mushrooms, shots, sword swing, effects, axe, goal flag, checkpoint, small UI icons.
+ * Each letter is a color from the palette; '.' is see-through.
+ */
+(function () {
+  'use strict';
+
+  function rect(ctx, col, x, y, w, h) { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }
+  function disc(ctx, col, cx, cy, r) {
+    ctx.fillStyle = col;
+    for (var y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++)
+      for (var x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
+        var dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+        if (dx * dx + dy * dy <= r * r) ctx.fillRect(x, y, 1, 1);
+      }
+  }
+
+  // ---------- the five mushrooms (stem + face shared, caps differ) ----------
+  var STEM = [
+    '...kwwwwwwwwk...',
+    '...kwwkwwkwwk...',
+    '...kwwkwwkwwk...',
+    '...kwwwwwwwwk...',
+    '...kwwwwwwwwk...',
+    '...kwwwwwwwwk...',
+    '....kkkkkkkk....',
+    '................'
+  ];
+  function mush(name, pal, cap) { G.sprites.define(name, pal, cap.concat(STEM)); }
+  var BASE = { k: '#000000', w: '#fcfcfc' };
+  function pal(extra) { var p = {}; for (var a in BASE) p[a] = BASE[a]; for (var b in extra) p[b] = extra[b]; return p; }
+
+  mush('mush.grow', pal({ p: '#f878a8', y: '#f8d830', o: '#f07818' }), [
+    '.....kkkkkk.....',
+    '...kkppyyppkk...',
+    '..kppyyooyyppk..',
+    '.kpppyyooyypppk.',
+    '.kppppyyyyppppk.',
+    'kppppppppppppppk',
+    'kppppppppppppppk',
+    'kkkkkkkkkkkkkkkk'
+  ]);
+  mush('mush.cloud', pal({ p: '#fcfcfc', c: '#a8c8f8' }), [
+    '.....kkkkkk.....',
+    '...kkppccppkk...',
+    '..kppcccccppck..',
+    '.kpppcppppcpppk.',
+    '.kppppcccppppck.',
+    'kppppppppppppppk',
+    'kcccppppppppcppk',
+    'kkkkkkkkkkkkkkkk'
+  ]);
+  mush('mush.double', pal({ p: '#18a030', s: '#fcfcfc' }), [
+    '.....kkkkkk.....',
+    '...kkppppppkk...',
+    '..kpssppppssppk.',
+    '.kpsssspppsssspk',
+    '.kpsssspppsssspk',
+    'kppsssppppsssppk',
+    'kppppppppppppppk',
+    'kkkkkkkkkkkkkkkk'
+  ]);
+  mush('mush.triple', pal({ p: '#2850d8', s: '#fcfcfc' }), [
+    '.....kkkkkk.....',
+    '...kkppssppkk...',
+    '..kpppssssppppk.',
+    '.kpssppssppsspk.',
+    '.kssssppppssssk.',
+    'kpssspppppsssppk',
+    'kppppppppppppppk',
+    'kkkkkkkkkkkkkkkk'
+  ]);
+  mush('mush.destroyer', pal({ p: '#181818', r: '#d82020' }), [
+    '.....kkkkkk.....',
+    '...kkpprrppkk...',
+    '..kppprrrrpppk..',
+    '.kprrrrrrrrrrpk.',
+    '.kpprrrrrrrrppk.',
+    'kpppprrrrrrpppk.',
+    'kppppprrpprrpppk',
+    'kkkkkkkkkkkkkkkk'
+  ]);
+
+  // ---------- shots ----------
+  G.sprites.defineCanvas('shot.cloud', 12, 10, function (ctx, f) {
+    var o = f ? 1 : 0;
+    disc(ctx, '#000', 4 + o, 6, 4.4); disc(ctx, '#000', 8 - o, 6, 4.4); disc(ctx, '#000', 6, 4, 4.4);
+    disc(ctx, '#fcfcfc', 4 + o, 6, 3.4); disc(ctx, '#fcfcfc', 8 - o, 6, 3.4); disc(ctx, '#fcfcfc', 6, 4, 3.4);
+    rect(ctx, '#a8c8f8', 3, 7, 6, 1);
+    rect(ctx, '#000', 4, 5, 1, 2); rect(ctx, '#000', 7, 5, 1, 2);
+  }, 2);
+
+  G.sprites.defineCanvas('shot.destroyer', 12, 12, function (ctx, f) {
+    disc(ctx, '#000', 6, 6, 5.5);
+    disc(ctx, '#d82020', 6, 6, 4.2);
+    disc(ctx, f ? '#f8d830' : '#f87030', 6, 6, 2.4);
+    var s = f ? 1 : 0;   // flickering spikes
+    rect(ctx, '#000', 5, s, 2, 2); rect(ctx, '#000', 5, 10 - s, 2, 2);
+    rect(ctx, '#000', s, 5, 2, 2); rect(ctx, '#000', 10 - s, 5, 2, 2);
+  }, 2);
+
+  // ---------- effects ----------
+  // Sword swing: a white crescent in front of the hero, facing RIGHT. 3 frames sweep down.
+  G.sprites.defineCanvas('fx.sword', 16, 16, function (ctx, f) {
+    var cy = [4, 8, 12][f], a0 = [-1.6, -1.0, -0.4][f];
+    for (var i = 0; i < 12; i++) {
+      var ang = a0 + i * 0.16;
+      var x = Math.round(3 + Math.cos(ang) * 11), y = Math.round(cy + Math.sin(ang) * 6 + 2);
+      rect(ctx, '#000', x - 1, y - 1, 3, 3);
+    }
+    for (var j = 0; j < 12; j++) {
+      var an = a0 + j * 0.16;
+      var xx = Math.round(3 + Math.cos(an) * 11), yy = Math.round(cy + Math.sin(an) * 6 + 2);
+      rect(ctx, j % 3 === 0 ? '#a8e0ff' : '#fcfcfc', xx, yy, 1, 1);
+    }
+  }, 3);
+
+  G.sprites.define('fx.debris', { k: '#000', b: '#c84c0c', d: '#7c2800' }, [
+    'kkkkkk..',
+    'kbbbbdk.',
+    'kbbbddk.',
+    'kkbdddk.',
+    '.kkddkk.',
+    '..kkkk..',
+    '........',
+    '........'
+  ]);
+
+  G.sprites.defineCanvas('fx.poof', 16, 16, function (ctx, f) {
+    var r = [4, 6, 7.5][f], col = ['#fcfcfc', '#e0e8f8', '#b8c8f0'][f];
+    var n = 6;
+    for (var i = 0; i < n; i++) {
+      var a = i * Math.PI * 2 / n + f * 0.4;
+      var d = f === 0 ? 2 : 3 + f * 1.5;
+      disc(ctx, col, 8 + Math.cos(a) * d, 8 + Math.sin(a) * d, f === 2 ? 2.4 : 3);
+    }
+    if (f < 2) disc(ctx, col, 8, 8, r - 1);
+  }, 3);
+
+  G.sprites.defineCanvas('fx.boom', 32, 32, function (ctx, f) {
+    var R = [9, 13, 15][f];
+    var pts = 12;
+    for (var layer = 0; layer < 3; layer++) {
+      var col = ['#000', '#f83800', f === 2 ? '#f8b800' : '#fcfcfc'][layer];
+      var rr = R - layer * 3;
+      for (var i = 0; i < pts; i++) {
+        var a = i * Math.PI * 2 / pts + f * 0.3;
+        var len = rr * (i % 2 ? 0.65 : 1.1);
+        for (var t = 0; t <= len; t += 1) disc(ctx, col, 16 + Math.cos(a) * t, 16 + Math.sin(a) * t, Math.max(1, rr / 3.2 - t * 0.12 + (layer === 0 ? 1 : 0)));
+      }
+      disc(ctx, col, 16, 16, rr * 0.55);
+    }
+  }, 3);
+
+  G.sprites.defineCanvas('fx.fireball', 8, 8, function (ctx, f) {
+    disc(ctx, '#000', 4, 4, 4);
+    disc(ctx, '#f83800', 4, 4, 3);
+    disc(ctx, '#f8b800', 4 + (f ? 0 : -0.5), 4, 1.8);
+    rect(ctx, '#fcfcfc', f ? 3 : 4, 3, 1, 1);
+  }, 2);
+
+  // ---------- axe (cuts the bridge) ----------
+  G.sprites.define('axe', { k: '#000', s: '#d8e0f0', g: '#8890a8', b: '#8c5428', d: '#5c3410' }, [
+    '................',
+    '...kkkkkk.......',
+    '..ksssssgk......',
+    '.ksssssggkk.....',
+    '.kssssgggbbk....',
+    '.ksssggggbdk....',
+    '.kssgggggbdk....',
+    '..ksgggggbdk....',
+    '...kkgggkbdk....',
+    '.....kkkkbdk....',
+    '.........bdk....',
+    '.........bdk....',
+    '.........bdk....',
+    '.........bdk....',
+    '.........kkk....',
+    '................'
+  ]);
+
+  // ---------- goal flag pole (16x48) ----------
+  G.sprites.defineCanvas('goal', 16, 48, function (ctx) {
+    rect(ctx, '#000', 7, 4, 3, 44);
+    rect(ctx, '#e8e8e8', 8, 5, 1, 43);
+    rect(ctx, '#a0a0a8', 9, 5, 1, 43);
+    disc(ctx, '#000', 8.5, 3.5, 3.5);
+    disc(ctx, '#f8d830', 8.5, 3.5, 2.5);
+    // flag (red pennant with a white star)
+    var fy = 7;
+    for (var y = 0; y < 12; y++) {
+      var w = 11 - Math.abs(y - 5.5) * 1.6;
+      rect(ctx, '#000', 6 - Math.round(w) - 1, fy + y, Math.round(w) + 2, 1);
+    }
+    for (var y2 = 1; y2 < 11; y2++) {
+      var w2 = 10 - Math.abs(y2 - 5.5) * 1.6;
+      rect(ctx, '#d82020', 6 - Math.round(w2), fy + y2, Math.round(w2), 1);
+    }
+    rect(ctx, '#fcfcfc', 2, fy + 5, 3, 1); rect(ctx, '#fcfcfc', 3, fy + 4, 1, 3);
+    // base block
+    rect(ctx, '#000', 1, 42, 14, 6); rect(ctx, '#9c4a00', 2, 43, 12, 4); rect(ctx, '#d8782c', 2, 43, 12, 1);
+  }, 1);
+
+  // ---------- checkpoint (16x32): a signpost flag; grey when off, green+flag up when on ----------
+  function checkpoint(on) {
+    return function (ctx) {
+      rect(ctx, '#000', 6, 6, 4, 26);
+      rect(ctx, '#c8c8d0', 7, 7, 2, 25);
+      disc(ctx, '#000', 8, 6, 4); disc(ctx, on ? '#f8d830' : '#989898', 8, 6, 3);
+      // little pennant
+      var col = on ? '#30c040' : '#7878a0';
+      var y0 = on ? 8 : 18;
+      for (var y = 0; y < 8; y++) {
+        var w = 7 - Math.abs(y - 3.5) * 1.5;
+        rect(ctx, '#000', 10, y0 + y - 1, Math.round(w) + 2, 1);
+      }
+      for (var y2 = 0; y2 < 6; y2++) {
+        var w2 = 6 - Math.abs(y2 - 2.5) * 1.5;
+        rect(ctx, col, 10, y0 + y2, Math.round(w2), 1);
+      }
+      rect(ctx, '#000', 3, 28, 10, 4); rect(ctx, '#606068', 4, 28, 8, 3);
+    };
+  }
+  G.sprites.defineCanvas('checkpoint', 16, 32, checkpoint(false), 1);
+  G.sprites.defineCanvas('checkpoint.on', 16, 32, checkpoint(true), 1);
+
+  // ---------- UI ----------
+  G.sprites.define('ui.heart', { k: '#000', r: '#e82030', w: '#fcb8c0' }, [
+    '.kk..kk.',
+    'krrkkrrk',
+    'krwrrrrk',
+    'krrrrrrk',
+    '.krrrrk.',
+    '..krrk..',
+    '...kk...',
+    '........'
+  ]);
+  G.sprites.define('ui.cursor', { k: '#000', w: '#fcfcfc', y: '#f8d830' }, [
+    'kk......',
+    'kyk.....',
+    'kyyk....',
+    'kyyyk...',
+    'kyyyyk..',
+    'kyyyk...',
+    'kkkk....',
+    '........'
+  ]);
+})();

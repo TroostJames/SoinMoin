@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Soin &amp; Moin Adventures</title>
+<style>
+  /* On-screen buttons (js/core/touch.js). Hidden unless body has class "touch". */
+  body { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #touch { display: none; }
+  body.touch #touch { display: block; }
+  #touch div {
+    position: fixed; display: flex; align-items: center; justify-content: center;
+    width: calc(96px * var(--k, 1)); height: calc(96px * var(--k, 1)); border-radius: 50%; box-sizing: border-box;
+    border: 3px solid rgba(255,255,255,0.7); background: rgba(255,255,255,0.18);
+    color: #fff; font: bold calc(18px * var(--k, 1)) sans-serif; text-shadow: 0 1px 3px #000;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #touch div.on { background: rgba(248,216,48,0.65); }
+  #touch [data-action="left"], #touch [data-action="right"] { bottom: calc(24px * var(--k, 1) + env(safe-area-inset-bottom)); font-size: calc(36px * var(--k, 1)); }
+  #touch [data-action="left"]  { left: calc(16px * var(--k, 1) + env(safe-area-inset-left)); }
+  #touch [data-action="right"] { left: calc(124px * var(--k, 1) + env(safe-area-inset-left)); }
+  #touch [data-action="jump"], #touch [data-action="sword"], #touch [data-action="power"] { right: calc(16px * var(--k, 1) + env(safe-area-inset-right)); }
+  #touch [data-action="jump"]  { bottom: calc(24px * var(--k, 1) + env(safe-area-inset-bottom)); }
+  #touch [data-action="sword"] { bottom: calc(24px * var(--k, 1) + env(safe-area-inset-bottom)); right: calc(124px * var(--k, 1) + env(safe-area-inset-right)); }
+  #touch [data-action="power"] { bottom: calc(132px * var(--k, 1) + env(safe-area-inset-bottom)); }
+  #touch [data-action="start"], #touch [data-action="mute"], #touch [data-action="bigger"], #touch [data-action="smaller"] {
+    width: 56px; height: 56px; font-size: 22px; top: calc(12px + env(safe-area-inset-top));
+  }
+  #touch [data-action="mute"], #touch [data-action="bigger"], #touch [data-action="smaller"] { left: calc(12px + env(safe-area-inset-left)); }
+  #touch [data-action="bigger"]  { top: calc(80px + env(safe-area-inset-top)); }
+  #touch [data-action="smaller"] { top: calc(148px + env(safe-area-inset-top)); }
+  #touch [data-action="start"] { right: calc(12px + env(safe-area-inset-right)); }
+  /* Upright tablet: game at the top, buttons underneath. */
+  @media (orientation: portrait) {
+    body.touch { align-items: flex-start; }
+    #touch [data-action="start"], #touch [data-action="mute"], #touch [data-action="bigger"], #touch [data-action="smaller"] {
+      top: auto; bottom: calc(244px + env(safe-area-inset-bottom));
+    }
+    #touch [data-action="smaller"] { left: calc(80px + env(safe-area-inset-left)); }
+    #touch [data-action="bigger"]  { left: calc(148px + env(safe-area-inset-left)); }
+    #touch [data-action="start"]   { right: auto; left: calc(216px + env(safe-area-inset-left)); }
+  }
+</style>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+</style>
+</head>
+<body>
+<canvas id="game" width="256" height="240"></canvas>
+
+<div id="touch">
+  <div data-action="left">&#9664;&#xFE0E;</div>
+  <div data-action="right">&#9654;&#xFE0E;</div>
+  <div data-action="jump">JUMP</div>
+  <div data-action="sword">SWORD</div>
+  <div data-action="power">POWER</div>
+  <div data-action="start">II</div>
+  <div data-action="mute">&#9834;</div>
+  <div data-action="bigger">+</div>
+  <div data-action="smaller">&minus;</div>
+</div>
+
+<!--
+  Script ORDER MATTERS. Plain scripts (no modules) so this works by double-clicking.
+  Each file says at the top which task owns it. See ARCHITECTURE.md.
+-->
+
+<!-- 1. CORE engine (integrator) -->
+<script src="js/core/namespace.js"></script>
+<script src="js/core/font.js"></script>
+<script src="js/core/input.js"></script>
+<script src="js/core/touch.js"></script>
+<script src="js/core/sprites.js"></script>
+<script src="js/core/audio.js"></script>
+<script src="js/core/tiles.js"></script>
+<script src="js/core/entity.js"></script>
+<script src="js/core/camera.js"></script>
+<script src="js/core/levels.js"></script>
+<script src="js/core/game.js"></script>
+<script src="js/core/scenes.js"></script>
+<script src="js/core/level-scene.js"></script>
+<script src="js/core/builtins.js"></script>
+<script src="js/levels/test.js"></script>
+
+<!-- 2. ART (task A) -->
+<script src="js/art/heroes.js"></script>
+<script src="js/art/enemies.js"></script>
+<script src="js/art/items.js"></script>
+<script src="js/art/tileset.js"></script>
+<script src="js/art/mapart.js"></script>
+<script src="js/art/backgrounds.js"></script>
+
+<!-- 3. AUDIO (task F) -->
+<script src="js/audio/synth.js"></script>
+<script src="js/audio/music.js"></script>
+<script src="js/audio/sfx.js"></script>
+
+<!-- 4. PLAYER (task B) -->
+<script src="js/player/player.js"></script>
+<script src="js/player/powerups.js"></script>
+<script src="js/player/shots.js"></script>
+<script src="js/player/clones.js"></script>
+
+<!-- 5. ENEMIES & BOSSES (task C) -->
+<script src="js/enemies/gomno.js"></script>
+<script src="js/enemies/minions.js"></script>
+<script src="js/enemies/ohnojr.js"></script>
+<script src="js/enemies/ohno.js"></script>
+
+<!-- 6. LEVELS (task D) -->
+<script src="js/levels/level1.js"></script>
+<script src="js/levels/level2.js"></script>
+<script src="js/levels/level3.js"></script>
+<script src="js/levels/level4.js"></script>
+<script src="js/levels/oin.js"></script>
+
+<!-- 7. SCREENS & HUD (task E) -->
+<script src="js/screens/title.js"></script>
+<script src="js/screens/map.js"></script>
+<script src="js/screens/hud.js"></script>
+<script src="js/screens/gameover.js"></script>
+<script src="js/screens/victory.js"></script>
+
+<!-- 8. START (integrator) - must be last -->
+<script src="js/core/main.js"></script>
+</body>
+</html>
