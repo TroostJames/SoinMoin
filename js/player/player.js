@@ -58,6 +58,9 @@
       this.runTime = 0;
       this.prevBottom = 0;
       this.airJumps = 0;
+      this.jetFuel = 0;
+      this.jetCool = 0;
+      this.jetFx = 0;
       this.w = 12; this.h = 15;
       this.syncSize();
     }
@@ -85,6 +88,8 @@
       if (this.invuln > 0) this.invuln -= dt;
       if (this.stompGrace > 0) this.stompGrace -= dt;
       if (this.swordCool > 0) this.swordCool -= dt;
+      if (this.jetCool > 0) this.jetCool -= dt;
+      if (this.jetFx > 0) this.jetFx -= dt;
       this.syncSize();
       this.prevBottom = this.y + this.h;
 
@@ -114,7 +119,7 @@
       }
 
       this.coyote = this.onGround ? COYOTE : this.coyote - dt;
-      if (this.onGround) this.airJumps = 1;
+      if (this.onGround) { this.airJumps = 1; this.jetFuel = 2; }
       this.jumpBuffer = cmd.jumpPressed ? JUMP_BUFFER : this.jumpBuffer - dt;
       if (this.jumpBuffer > 0 && this.coyote > 0) {
         this.vy = -(JUMP_SPEED + (Math.abs(this.vx) > WALK_SPEED + 5 ? RUN_JUMP_BONUS : 0));
@@ -122,15 +127,35 @@
         this.jumping = true;
         if (!this.isClone) G.audio.sfx('jump');
       } else if (cmd.jumpPressed && this.coyote <= 0 && G.game.power === 'jet' && this.airJumps > 0) {
-        this.airJumps -= 1;
-        this.vy = -Math.round(JUMP_SPEED * 0.92);
-        this.jumpBuffer = 0;
-        this.jumping = true;
-        if (!this.isClone) G.audio.sfx('jet');
-        if (G.clones && G.clones.poof) G.clones.poof({ cx: this.cx, cy: this.y + this.h });
+        this.jetBoost(true);
       }
       if (this.jumping && !cmd.jumpHeld && this.vy < -120) { this.vy *= JUMP_CUT; this.jumping = false; }
       if (this.vy >= 0) this.jumping = false;
+    }
+
+    // Active jetpack boost (called by Jump in mid-air OR by the Power button Z / POWER!)
+    jetBoost(fromJump) {
+      if (fromJump) {
+        if (this.airJumps <= 0) return false;
+        this.airJumps -= 1;
+        this.vy = -Math.round(JUMP_SPEED * 0.94);
+      } else {
+        if (this.jetCool > 0 || this.jetFuel <= 0) return false;
+        this.jetFuel -= 1;
+        this.jetCool = 0.25;
+        this.vy = -Math.round(JUMP_SPEED * 1.02);
+        var boostVx = Math.max(Math.abs(this.vx), 135);
+        this.vx = (this.facing || 1) * boostVx;
+      }
+      this.coyote = 0;
+      this.jumpBuffer = 0;
+      this.jumping = !!fromJump;
+      this.jetFx = 0.28;
+      if (!this.isClone) G.audio.sfx('jet');
+      if (G.clones && G.clones.poof) {
+        G.clones.poof({ x: this.x, y: this.y + this.h - 6, w: this.w, h: 10 });
+      }
+      return true;
     }
 
     // Bonked the very edge of a block while jumping? Slide around it instead of stopping.
@@ -216,6 +241,17 @@
         ctx.fillStyle = '#f07818'; ctx.fillRect(x, y, w, Math.ceil(h / 4));
         ctx.fillStyle = hero === 'moin' ? '#20a020' : '#d82020'; ctx.fillRect(x, y + h - Math.ceil(h / 5), w, Math.ceil(h / 5));
         ctx.fillStyle = '#000'; ctx.fillRect(this.facing > 0 ? x + w - 4 : x + 2, y + Math.ceil(h / 4) + 1, 2, 2);
+      }
+      if (this.jetFx > 0) {
+        var fx = Math.round(this.cx) - cam.ox - 4;
+        var fy = Math.round(this.y + this.h) - cam.oy;
+        var fl = 6 + (Math.floor(this.age * 30) % 2) * 3;
+        ctx.fillStyle = '#ff6818';
+        ctx.fillRect(fx, fy, 8, fl);
+        ctx.fillStyle = '#ffe840';
+        ctx.fillRect(fx + 2, fy, 4, Math.max(2, fl - 2));
+        ctx.fillStyle = '#fcfcfc';
+        ctx.fillRect(fx + 3, fy, 2, 2);
       }
       if (this.swordTime > 0) this.drawSword(ctx, cam);
       if (G.game.shield) {
@@ -378,11 +414,16 @@
         return;
       }
       if (kind === 'grow') G.game.big = true; else G.game.power = kind;
+      if (kind === 'jet') { this.airJumps = 1; this.jetFuel = 2; }
       this.syncSize();
       var def = G.powerups.get(kind);
       if (def && def.onCollect) G.util.safe('collect ' + kind, def.onCollect, def, [this]);
       this.syncClones(false);
       G.audio.sfx('powerup');
+      if (G.level && (kind === 'laser' || kind === 'jet')) {
+        var pc = kind === 'laser' ? '#38f8ff' : '#ff9820';
+        G.level.spawn('popup', { x: this.cx, y: this.y - 4, text: kind.toUpperCase(), color: pc, altColor: '#fcfcfc' });
+      }
       G.events.emit('powerChanged', { power: G.game.power, big: G.game.big });
     }
 

@@ -2,8 +2,9 @@
  * rocket.js
  * ---------
  * Dual-mode rocket cutscene:
- *   mode 'space' (after Level 4): countdown -> blast off from Earth -> Space World (level 5)
- *   mode 'crash' (after Level 8): flying home -> wobble -> CRASH into a Volcano -> Volcano World (level 9)
+ *   mode 'space' (after Level 4):  countdown -> blast off from Earth -> Space World (level 5)
+ *   mode 'crash' (after Level 8):  flying home -> wobble -> CRASH into a Volcano -> Volcano World (level 9)
+ *   mode 'venus' (after Level 13): blast off from Volcano -> cruise past stars -> Venus World (level 14)
  */
 (function () {
   'use strict';
@@ -26,7 +27,7 @@
   G.scenes.register('rocket', {
     enter: function (params) {
       params = params || {};
-      this.mode = params.mode === 'crash' ? 'crash' : 'space';
+      this.mode = params.mode === 'crash' ? 'crash' : params.mode === 'venus' ? 'venus' : 'space';
       this.t = 0;
       this.stage = 0;
       this.puffs = [];
@@ -45,6 +46,7 @@
     },
     finish: function () {
       if (this.mode === 'crash') G.scenes.go('map', { sel: 8 });
+      else if (this.mode === 'venus') G.scenes.go('map', { sel: 13 });
       else G.scenes.go('map', { space: true, sel: 4 });
     },
     update: function (dt) {
@@ -158,6 +160,7 @@
     },
     draw: function (ctx) {
       if (this.mode === 'crash') this.drawCrash(ctx);
+      else if (this.mode === 'venus') this.drawVenus(ctx);
       else this.drawSpace(ctx);
     },
     drawSpace: function (ctx) {
@@ -322,6 +325,83 @@
       } else {
         G.text(ctx, 'VOLCANO WORLD!', G.W / 2, 30, '#ff7828', { align: 'center', scale: 2, shadow: '#000' });
         G.text(ctx, '5 NEW LEVELS UNLOCKED', G.W / 2, 54, '#ffe860', { align: 'center', shadow: '#000' });
+      }
+
+      ctx.restore();
+    },
+    drawVenus: function (ctx) {
+      var ft = Math.max(0, this.t - BLAST_AT);
+      var mix = Math.min(1, ft / 2.2);
+      var sky = mix < 0.5
+        ? lerpCol([130, 32, 16], [30, 14, 42], mix * 2)
+        : lerpCol([30, 14, 42], [180, 118, 28], (mix - 0.5) * 2);
+      rect(ctx, sky, 0, 0, G.W, G.H);
+
+      var sx = 0, sy = 0;
+      if (this.t >= BLAST_AT && ft < 1.4) {
+        var mag = (1 - ft / 1.4) * 3;
+        sx = Math.round((Math.random() * 2 - 1) * mag);
+        sy = Math.round((Math.random() * 2 - 1) * mag);
+      }
+      ctx.save();
+      ctx.translate(sx, sy);
+
+      if (mix > 0.05 && mix < 0.9) {
+        ctx.save();
+        ctx.globalAlpha = Math.sin(mix * Math.PI);
+        for (var i = 0; i < this.stars.length; i++) {
+          var st = this.stars[i];
+          rect(ctx, i % 5 === 0 ? '#ffe878' : '#fcfcfc', st.x, st.y, st.s, st.s);
+        }
+        ctx.restore();
+      }
+
+      // Leaving the smoky volcano crater
+      var groundY = 186 + Math.pow(ft, 2) * 95;
+      if (groundY < G.H + 20) {
+        rect(ctx, '#4c2018', 0, groundY - 12, G.W, 12);
+        rect(ctx, '#281010', 0, groundY, G.W, G.H - groundY + 40);
+        rect(ctx, '#ff6818', G.W / 2 - 36, groundY, 72, 6);
+        if (this.t < BLAST_AT) {
+          G.sprites.draw(ctx, G.game.hero + '.stand', G.W / 2 - 34, groundY - 16);
+          G.sprites.draw(ctx, 'oin.cheer', G.W / 2 + 20, groundY - 16, { frame: Math.floor(this.t * 4) % 2, flipX: true });
+        }
+      }
+
+      // Approaching glowing golden planet Venus
+      if (ft > 1.4) {
+        var vy = lerp(-80, 126, Math.min(1, (ft - 1.4) / 2.2));
+        ctx.fillStyle = '#e8a830';
+        ctx.beginPath(); ctx.arc(G.W / 2, vy + 90, 96, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe068';
+        ctx.beginPath(); ctx.arc(G.W / 2 - 20, vy + 46, 36, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(200,120,24,0.45)';
+        ctx.fillRect(G.W / 2 - 70, Math.round(vy + 42), 140, 10);
+        ctx.fillRect(G.W / 2 - 58, Math.round(vy + 68), 116, 8);
+      }
+
+      for (var j = 0; j < this.puffs.length; j++) {
+        var p = this.puffs[j];
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / 0.75);
+        ctx.fillStyle = p.life > 0.5 ? '#ffe860' : '#f8e0a8';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      var rx = G.W / 2 - 18, ry = this.rocketY();
+      var rf = (this.t >= BLAST_AT) ? (Math.floor(this.t * 16) % 2) : 0;
+      G.sprites.draw(ctx, 'map.rocket', rx, ry, { scale: 1.5, frame: rf });
+
+      if (this.t < BLAST_AT) {
+        var label = this.stage === 0 ? 'REPAIRED!' : this.stage === 1 ? '3' : this.stage === 2 ? '2' : '1';
+        G.text(ctx, label, G.W / 2, 48, '#ffe060', { align: 'center', scale: this.stage > 0 ? 3 : 2, shadow: '#000' });
+        G.text(ctx, 'NEXT STOP: VENUS!', G.W / 2, 212, '#fff', { align: 'center', shadow: '#000' });
+      } else if (ft < 1.6) {
+        G.text(ctx, 'BACK TO SPACE!', G.W / 2, 36, '#ffe060', { align: 'center', scale: 2, shadow: '#000' });
+      } else {
+        G.text(ctx, 'WELCOME TO VENUS!', G.W / 2, 30, '#ffe860', { align: 'center', scale: 1, shadow: '#000' });
+        G.text(ctx, '5 NEW LEVELS UNLOCKED', G.W / 2, 44, '#c8ff40', { align: 'center', shadow: '#000' });
       }
 
       ctx.restore();

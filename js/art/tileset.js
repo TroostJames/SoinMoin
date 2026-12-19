@@ -119,6 +119,37 @@
     rect(ctx, '#ff9820', 0, 2, 16, 1);
     rect(ctx, '#180606', 0, 3, 16, 1);
   });
+  // Venus golden terracotta & copper plateau rock with glowing sulfur veins
+  function venusRock(ctx) {
+    rect(ctx, '#9c5424', 0, 0, 16, 16);
+    rect(ctx, '#683014', 0, 15, 16, 1); rect(ctx, '#683014', 15, 0, 1, 16);
+    specks(ctx, '#c87834', [[2, 3], [8, 2], [11, 6], [4, 10], [12, 12], [6, 13]]);
+    specks(ctx, '#e8c840', [[3, 6], [4, 6], [10, 9], [10, 10]]);
+    specks(ctx, '#703818', [[1, 12], [13, 4], [7, 11]]);
+  }
+  tile('ground.venus', venusRock);
+  tile('ground.top.venus', function (ctx) {
+    venusRock(ctx);
+    rect(ctx, '#e8a830', 0, 0, 16, 4);
+    rect(ctx, '#ffe068', 0, 0, 16, 2);
+    rect(ctx, '#582810', 0, 4, 16, 1);
+  });
+  // Venus Core ancient bronze-violet temple stone with emerald-gold acid trim
+  function venusStone(ctx) {
+    rect(ctx, '#482c44', 0, 0, 16, 16);
+    rect(ctx, '#201020', 0, 0, 16, 1); rect(ctx, '#201020', 0, 8, 16, 1);
+    rect(ctx, '#201020', 0, 0, 1, 8); rect(ctx, '#201020', 8, 9, 1, 7);
+    rect(ctx, '#7c5458', 1, 1, 7, 1); rect(ctx, '#7c5458', 9, 9, 6, 1);
+    rect(ctx, '#c8a038', 4, 8, 4, 1); rect(ctx, '#a8e840', 11, 0, 3, 1);
+    specks(ctx, '#9c6848', [[6, 5], [13, 12]]);
+  }
+  tile('ground.venuscore', venusStone);
+  tile('ground.top.venuscore', function (ctx) {
+    venusStone(ctx);
+    rect(ctx, '#c88c30', 0, 0, 16, 2);
+    rect(ctx, '#e8f058', 0, 2, 16, 1);
+    rect(ctx, '#201020', 0, 3, 16, 1);
+  });
 
   // ---------------- brick ----------------
   function brick(ctx, base, light, dark, mortar) {
@@ -138,6 +169,8 @@
   tile('brick.station', function (ctx) { brick(ctx, '#586c8c', '#88a4cc', '#344058', '#141c2c'); });
   tile('brick.volcano', function (ctx) { brick(ctx, '#7c2818', '#c04c24', '#401008', '#180604'); });
   tile('brick.magma', function (ctx) { brick(ctx, '#481c20', '#903824', '#240c0e', '#f85818'); });
+  tile('brick.venus', function (ctx) { brick(ctx, '#c87028', '#f0b848', '#783810', '#281408'); });
+  tile('brick.venuscore', function (ctx) { brick(ctx, '#683850', '#c89048', '#301428', '#1c0c18'); });
 
   // ---------------- question block: 4 frames of shimmer ----------------
   var QMARK = [
@@ -260,6 +293,14 @@
   tile('treetop.mid.magma', function (ctx) { hoverPad(ctx, false, false, '#582020', '#ff9040', '#f8d830'); });
   tile('treetop.right.magma', function (ctx) { hoverPad(ctx, false, true, '#582020', '#ff9040', '#f8d830'); });
   tile('treetop.single.magma', function (ctx) { hoverPad(ctx, true, true, '#582020', '#ff9040', '#f8d830'); });
+  tile('treetop.left.venus', function (ctx) { hoverPad(ctx, true, false, '#a86828', '#ffe888', '#c8ff40'); });
+  tile('treetop.mid.venus', function (ctx) { hoverPad(ctx, false, false, '#a86828', '#ffe888', '#c8ff40'); });
+  tile('treetop.right.venus', function (ctx) { hoverPad(ctx, false, true, '#a86828', '#ffe888', '#c8ff40'); });
+  tile('treetop.single.venus', function (ctx) { hoverPad(ctx, true, true, '#a86828', '#ffe888', '#c8ff40'); });
+  tile('treetop.left.venuscore', function (ctx) { hoverPad(ctx, true, false, '#6c3858', '#f8d060', '#98ff50'); });
+  tile('treetop.mid.venuscore', function (ctx) { hoverPad(ctx, false, false, '#6c3858', '#f8d060', '#98ff50'); });
+  tile('treetop.right.venuscore', function (ctx) { hoverPad(ctx, false, true, '#6c3858', '#f8d060', '#98ff50'); });
+  tile('treetop.single.venuscore', function (ctx) { hoverPad(ctx, true, true, '#6c3858', '#f8d060', '#98ff50'); });
   tile('trunk', function (ctx) {
     rect(ctx, BLACK, 4, 0, 8, 16);
     rect(ctx, '#a06830', 5, 0, 6, 16);
@@ -280,6 +321,19 @@
     specks(ctx, '#f8e878', [[(2 + f * 5) % 16, 7], [(9 + f * 4) % 16, 11], [(13 + f * 3) % 16, 6]]);
     specks(ctx, '#800800', [[(5 + f * 3) % 16, 13], [(11 + f * 5) % 16, 14]]);
   }, 3);
+  function acidPool(ctx, f) {
+    rect(ctx, '#98d818', 0, 0, 16, 16);
+    rect(ctx, '#589810', 0, 9, 16, 7);
+    for (var x = 0; x < 16; x++) {
+      var h = 3 + Math.round(1.6 * Math.sin((x + f * 5) * 0.6));
+      rect(ctx, '#f8f868', x, 0, 1, Math.max(1, h - 1));
+      rect(ctx, '#c8f830', x, Math.max(1, h - 1), 1, 2);
+    }
+    specks(ctx, '#fcfca0', [[(2 + f * 5) % 16, 7], [(9 + f * 4) % 16, 11], [(13 + f * 3) % 16, 6]]);
+    specks(ctx, '#386008', [[(5 + f * 3) % 16, 13], [(11 + f * 5) % 16, 14]]);
+  }
+  tile('lava.venus', acidPool, 3);
+  tile('lava.venuscore', acidPool, 3);
 
   // ---------------- bridge ----------------
   tile('bridge', function (ctx) {

@@ -49,6 +49,10 @@
         game.unlocked = 9;
         for (var j = 1; j <= 8; j++) game.beaten[String(j)] = true;
         G.scenes.go('map', { sel: 8 });
+      } else if (w === 4) {
+        game.unlocked = 14;
+        for (var k = 1; k <= 13; k++) game.beaten[String(k)] = true;
+        G.scenes.go('map', { sel: 13 });
       } else {
         game.unlocked = 1;
         G.scenes.go('map', { sel: 0 });
@@ -105,6 +109,12 @@
         game.unlocked = Math.max(game.unlocked, 9);
         G.events.emit('volcanoCrash');
         G.scenes.go('rocket', { mode: 'crash' });
+        return;
+      }
+      if (id === '13') {
+        game.unlocked = Math.max(game.unlocked, 14);
+        G.events.emit('venusLaunch');
+        G.scenes.go('rocket', { mode: 'venus' });
         return;
       }
       G.events.emit('victory');

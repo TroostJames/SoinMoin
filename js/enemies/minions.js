@@ -194,4 +194,45 @@
     }
   }
   G.enemies.register('lavablob', LavaBlob);
+
+  // ------------------------------------------------------------- SulfurSlime (Venus walker)
+  class SulfurSlime extends G.Enemy {
+    constructor(props) {
+      super(props);
+      this.w = 14; this.h = 14;
+      this.facing = -1;
+      this.color = '#a8e820';
+    }
+    think(dt) {
+      this.vx = 36 * this.facing;
+      this.applyGravity(dt);
+      this.moveAndCollide(dt);
+      if (this.hitWall) this.facing = -this.hitWall;
+    }
+  }
+  G.enemies.register('sulfurslime', SulfurSlime);
+
+  // --------------------------------------------------------------- CloudRay (Venus flyer)
+  class CloudRay extends FlapNo {
+    constructor(props) {
+      super(props);
+      this.color = '#38d8c8';
+    }
+    draw(ctx, cam) {
+      var t = G.level ? G.level.time : 0;
+      var name = 'cloudray.fly';
+      var o = { frame: G.sprites.frameAt(name, t, 8), flipX: this.facing > 0, flipY: !this.alive };
+      if (!this.drawSprite(ctx, cam, name, o)) this.drawBox(ctx, cam);
+    }
+  }
+  G.enemies.register('cloudray', CloudRay);
+
+  // -------------------------------------------------------------- SpikeStar (Venus spiky walker)
+  class SpikeStar extends SpikeNo {
+    constructor(props) {
+      super(props);
+      this.color = '#e8a830';
+    }
+  }
+  G.enemies.register('spikestar', SpikeStar);
 })();

@@ -29,19 +29,21 @@
   var THEME_MUSIC = {
     overworld: 'overworld', underground: 'underground', treetops: 'treetops', castle: 'castle',
     space: 'space', station: 'space',
-    volcano: 'volcano', magma: 'volcano'
+    volcano: 'volcano', magma: 'volcano',
+    venus: 'venus', venuscore: 'venus'
   };
   var THEME_BG = {
     overworld: '#5c94fc', underground: '#000000', treetops: '#8cc8fc', castle: '#000000',
     space: '#060818', station: '#0a0e22',
-    volcano: '#2a0c08', magma: '#160404'
+    volcano: '#2a0c08', magma: '#160404',
+    venus: '#c88028', venuscore: '#241428'
   };
 
   var all = {};
 
   G.levels = {
-    // Story order across Earth (1-4), Space (5-8), and Volcano (9-13).
-    order: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13'],
+    // Story order across Earth (1-4), Space (5-8), Volcano (9-13), and Venus (14-18).
+    order: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18'],
 
     register: function (id, data) {
       id = String(id);

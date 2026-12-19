@@ -445,4 +445,88 @@
     // little ember drips
     if (f) { rect(ctx, '#ff7818', 3, 13, 1, 2); rect(ctx, '#ff7818', 12, 13, 1, 2); }
   }, 2);
+
+  // =========================================================================
+  // VENUS MONSTERS (sulfurslime, cloudray, spikestar)
+  // =========================================================================
+
+  // SulfurSlime: acid lime-gold Venus crawler with bright glowing spots
+  var SUL_PAL = { k: BLACK, g: '#a8e820', d: '#588810', y: '#ffe848', w: WHITE };
+  var SUL_A = [
+    '.....kkkkkk.....',
+    '...kkggggggkk...',
+    '..kggyggggyygk..',
+    '.kggyyyyggggggk.',
+    '.kggggggggggggk.',
+    'kgggyggggggygggk',
+    'kggkkyggggkkyggk',
+    'kggkwwggggkwwggk',
+    'kggggggggggggggk',
+    '.kggddkkkkddggk.',
+    '.kgddddddddddgk.',
+    '..kddddddddddk..',
+    '...kkkkkkkkkk...',
+    '..kddk...kddk...',
+    '.kkkkk...kkkkk..',
+    '................'
+  ];
+  var SUL_B = SUL_A.slice();
+  SUL_B[13] = '...kddk.kddk....';
+  SUL_B[14] = '..kkkkk.kkkkk...';
+  G.sprites.define('sulfurslime.walk', SUL_PAL, [SUL_A, SUL_B]);
+  G.sprites.define('sulfurslime.squish', SUL_PAL, [[
+    '................', '................', '................', '................',
+    '................', '................', '................', '................',
+    '................', '................',
+    '...kkkkkkkkkk...',
+    '..kggyggggyygk..',
+    '.kggkwwggkwwggk.',
+    'kddddyyyyyyddddk',
+    'kkkkkkkkkkkkkkkk'
+  ]]);
+
+  // CloudRay: gliding golden-teal sky manta fluttering in Venus clouds
+  G.sprites.defineCanvas('cloudray.fly', 16, 16, function (ctx, f) {
+    var w = f ? 2 : 0;
+    // sweeping manta wings
+    outlined(ctx, '#f8c830', function (c, col) {
+      triangle(c, col, 8, 8, 1, 5 + w, 6, 11);
+      triangle(c, col, 8, 8, 15, 5 + w, 10, 11);
+    });
+    // bright teal body crest
+    ellipse(ctx, BLACK, 8, 8, 4.5, 3.2);
+    ellipse(ctx, '#38d8c8', 8, 8, 3.5, 2.2);
+    // glowing eyes
+    rect(ctx, BLACK, 5, 7, 2, 2);
+    rect(ctx, BLACK, 9, 7, 2, 2);
+    rect(ctx, WHITE, 5, 7, 1, 1);
+    rect(ctx, WHITE, 9, 7, 1, 1);
+    // little fluttering tail
+    rect(ctx, '#ffe860', 7, 11, 2, f ? 4 : 3);
+  }, 2);
+
+  // SpikeStar: copper-gold spiky crystal walker (NOT stompable!)
+  var STR_PAL = { k: BLACK, b: '#c87028', g: '#ffe050', t: '#40f0c8', d: '#6c3018', w: WHITE };
+  var STR_A = [
+    '...g..t..t..g...',
+    '..wgwgtggtgwgw..',
+    '..kbkbtgbtkbk...',
+    '.kkkkkkkkkkkkk..',
+    '.kbbbbbbbbbbbbk.',
+    'kbbddddddddddbbk',
+    'kbdkggkbbkggkdbk',
+    'kbdkwwkbbkwwkdbk',
+    'kbbbbbbbbbbbbbbk',
+    '.kbbggggggggbbk.',
+    '..kdbbbbbbbbdk..',
+    '...kkkkkkkkkk...',
+    '..kbdk...kbdk...',
+    '.kkkkk...kkkkk..',
+    '.kkkkk...kkkkk..',
+    '................'
+  ];
+  var STR_B = STR_A.slice();
+  STR_B[12] = '...kbdk.kbdk....';
+  STR_B[13] = '..kkkkk.kkkkk...';
+  G.sprites.define('spikestar.walk', STR_PAL, [STR_A, STR_B]);
 })();

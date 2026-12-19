@@ -33,7 +33,13 @@
   G.powerups.register('oneup', { name: '1UP' });
   G.powerups.register('shield', { name: 'SHIELD' });
   G.powerups.register('laser', { name: 'LASER', onUse: shootFromAllBodies('laser') });
-  G.powerups.register('jet', { name: 'JET' });
+  G.powerups.register('jet', {
+    name: 'JET',
+    onUse: function (player) {
+      var bodies = player.bodies ? player.bodies() : [player];
+      bodies.forEach(function (b) { if (b.jetBoost) b.jetBoost(false); });
+    }
+  });
 
   var COLORS = {
     grow: '#f878a8', cloud: '#fcfcfc', double: '#20a020', triple: '#2050d0',

@@ -267,4 +267,63 @@
     rect(ctx, '#ffd040', 14, 22, 4, 8);
     rect(ctx, '#ff6818', 0, 29, 32, 3);
   });
+
+  // ---- Venus World icons (levels 14-18) ----
+  def('venuspad', 16, 16, function (ctx, f) {
+    disc(ctx, '#000', 8, 8, 7);
+    disc(ctx, '#9c5818', 8, 8, 6);
+    disc(ctx, f ? '#e8ff60' : '#f8c830', 8, 8, 4.2);
+    disc(ctx, '#fcfcfc', 8, 8, f ? 2.2 : 1.5);
+  }, 2);
+
+  def('level14', 16, 16, function (ctx) {                // Cloud Arrival (golden clouds + rocket)
+    disc(ctx, BLACK, 5, 11, 4.5); disc(ctx, BLACK, 11, 11, 4.5); disc(ctx, BLACK, 8, 9, 4.5);
+    disc(ctx, '#ffe068', 5, 11, 3.5); disc(ctx, '#ffe068', 11, 11, 3.5); disc(ctx, '#fff4a0', 8, 9, 3.5);
+    rect(ctx, BLACK, 6, 1, 4, 8);
+    rect(ctx, '#f0f4ff', 7, 3, 2, 5);
+    rect(ctx, '#e82020', 7, 1, 2, 2);
+  });
+  def('level15', 16, 16, function (ctx) {                // Acid Geysers (bubbling lime-gold geyser)
+    rect(ctx, '#98d818', 1, 11, 14, 5);
+    rect(ctx, '#f8f868', 2, 11, 12, 2);
+    rect(ctx, BLACK, 5, 3, 6, 9);
+    rect(ctx, '#c8ff40', 6, 4, 4, 8);
+    rect(ctx, '#fcfca0', 7, 2, 2, 10);
+    disc(ctx, '#e8ff60', 8, 3, 2.5);
+  });
+  def('level16', 16, 16, function (ctx) {                // Copper Archway
+    rect(ctx, BLACK, 1, 4, 14, 12);
+    rect(ctx, '#c87028', 2, 5, 12, 11);
+    rect(ctx, '#f8c850', 2, 5, 12, 2);
+    disc(ctx, BLACK, 8, 12, 4.5);
+    disc(ctx, '#683410', 8, 12, 3.5);
+    rect(ctx, '#683410', 5, 12, 6, 4);
+  });
+  def('level17', 16, 16, function (ctx) {                // Storm Temple
+    rect(ctx, BLACK, 2, 8, 12, 8);
+    rect(ctx, '#582c4c', 3, 9, 10, 7);
+    disc(ctx, BLACK, 8, 7, 5.5);
+    disc(ctx, '#e8b030', 8, 7, 4.5);
+    disc(ctx, '#fff088', 6.5, 5.5, 2);
+    rect(ctx, '#b8ff40', 7, 11, 2, 5);
+  });
+  def('level18', 32, 32, function (ctx) {                // Venus Citadel (32x32 grand golden fortress!)
+    function goldTower(x, top) {
+      rect(ctx, BLACK, x, top, 8, 30 - top);
+      rect(ctx, '#683048', x + 1, top + 1, 6, 28 - top);
+      rect(ctx, '#d89830', x + 1, top + 1, 2, 28 - top);
+      rect(ctx, '#c8ff40', x + 3, top + 4, 2, 4);
+      rect(ctx, '#ffe860', x + 2, top - 2, 4, 2);
+    }
+    goldTower(2, 6); goldTower(22, 6);
+    rect(ctx, BLACK, 8, 10, 16, 20);
+    rect(ctx, '#582840', 9, 11, 14, 18);
+    rect(ctx, '#e8a830', 9, 11, 14, 2);
+    // glowing golden-sun crown + emerald acid portal
+    disc(ctx, BLACK, 16, 8, 6); disc(ctx, '#ffd838', 16, 8, 5); disc(ctx, '#fcfcc0', 14, 6, 2);
+    rect(ctx, BLACK, 11, 18, 10, 12);
+    rect(ctx, '#98d818', 12, 19, 8, 11);
+    rect(ctx, '#f8ff80', 14, 22, 4, 8);
+    rect(ctx, '#e8a830', 0, 29, 32, 3);
+  });
 })();

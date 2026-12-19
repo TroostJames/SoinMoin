@@ -351,4 +351,77 @@
       rect(ctx, i % 2 ? '#ffd040' : '#ff5818', Math.round(ex), Math.round(ey), 2, 2);
     }
   });
+
+  // ---------------- venus: golden sulfuric sky, hazy banded sun, rolling amber clouds & copper mesas ----------------
+  function venusSunPic() {
+    return pic('venussun', 68, 68, function (c) {
+      disc(c, '#fff4b0', 34, 34, 28);
+      disc(c, '#ffe068', 34, 34, 23);
+      c.fillStyle = 'rgba(232, 148, 40, 0.35)';
+      c.fillRect(10, 26, 48, 5);
+      c.fillRect(12, 40, 44, 4);
+    });
+  }
+  G.backgrounds.register('venus', function (ctx, cam, time) {
+    var cx = cam.x || 0;
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#6c3410'); g.addColorStop(0.45, '#c87820'); g.addColorStop(0.8, '#f0b840'); g.addColorStop(1, '#ffe478');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // huge hazy sun drifting gently
+    ctx.drawImage(venusSunPic(), Math.round(mod(160 - cx * 0.04, 340) - 40), 14);
+    // thick swirling sulfur cloud bands
+    for (var ci = 0; ci < 5; ci++) {
+      var ax = mod(ci * 96 - cx * (0.1 + (ci % 2) * 0.06) - time * (8 + ci * 2), 340) - 70;
+      var ay = 26 + ci * 22;
+      rect(ctx, ci % 2 ? 'rgba(255,228,120,0.42)' : 'rgba(180,100,24,0.40)', Math.round(ax), ay, 72, 12);
+      rect(ctx, 'rgba(255,245,180,0.3)', Math.round(ax + 12), ay - 4, 48, 6);
+    }
+    // layered amber dunes & plateaus
+    hills(ctx, cx * 0.25, GROUND_Y, 210, 74, '#9c4c1c', '#d88830');
+    hills(ctx, cx * 0.45 + 70, GROUND_Y, 150, 46, '#703018', '#b86420');
+    // floating golden pollen / sulfur specks
+    for (var i = 0; i < 16; i++) {
+      var px = mod(i * 43 - cx * 0.35 + time * 10, W + 8) - 4;
+      var py = 30 + mod(i * 31 + Math.round(Math.sin(time * 2 + i) * 10), H - 50);
+      rect(ctx, i % 3 === 0 ? '#e8ff60' : '#fff4a0', Math.round(px), Math.round(py), 2, 1);
+    }
+  });
+
+  // ---------------- venuscore: deep bronze-violet sulfur storm temple interior ----------------
+  function venusWallPic() {
+    return pic('venuswall', 64, 64, function (c) {
+      c.fillStyle = '#241428'; c.fillRect(0, 0, 64, 64);
+      c.fillStyle = '#381e38'; c.fillRect(2, 2, 28, 28); c.fillRect(34, 34, 28, 28);
+      c.fillStyle = '#44243e'; c.fillRect(34, 2, 28, 28); c.fillRect(2, 34, 28, 28);
+      // golden filigree seams
+      c.fillStyle = '#a87828'; c.fillRect(31, 0, 2, 64); c.fillRect(0, 31, 64, 2);
+      c.fillStyle = '#e8c848'; c.fillRect(30, 30, 4, 4);
+    });
+  }
+  function venusWindowPic() {
+    return pic('venuswin', 32, 52, function (c) {
+      c.fillStyle = '#180c1c'; c.fillRect(0, 12, 32, 40); disc(c, '#180c1c', 16, 14, 14);
+      c.fillStyle = '#c87820'; c.fillRect(3, 14, 26, 36); disc(c, '#c87820', 16, 14, 11);
+      c.fillStyle = '#ffe068'; c.fillRect(3, 28, 26, 14);
+      c.fillStyle = '#382028'; c.fillRect(15, 4, 2, 46); c.fillRect(3, 24, 26, 2);
+    });
+  }
+  G.backgrounds.register('venuscore', function (ctx, cam, time) {
+    var cx = cam.x || 0;
+    var wall = venusWallPic();
+    var off = mod(cx * 0.35, 64);
+    for (var y = 0; y < H; y += 64) for (var x = -off; x < W; x += 64) ctx.drawImage(wall, Math.round(x), y);
+    stampRow(ctx, venusWindowPic(), cx * 0.4, 128, 42, 16);
+    // eerie acid-yellow storm glow rising from below
+    var lg = ctx.createLinearGradient(0, 120, 0, H);
+    lg.addColorStop(0, 'rgba(160,240,40,0)');
+    lg.addColorStop(1, 'rgba(180,240,50,' + (0.20 + Math.sin(time * 3.5) * 0.05).toFixed(3) + ')');
+    ctx.fillStyle = lg; ctx.fillRect(0, 120, W, H - 120);
+    // rising glowing acid bubbles
+    for (var i = 0; i < 12; i++) {
+      var bx = mod(i * 49 - cx * 0.45, W + 8) - 4;
+      var by = H - mod(i * 33 + time * (22 + (i % 2) * 12), H);
+      rect(ctx, i % 2 ? '#d8ff50' : '#ffd840', Math.round(bx), Math.round(by), 2, 2);
+    }
+  });
 })();

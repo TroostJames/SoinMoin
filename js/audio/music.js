@@ -264,6 +264,23 @@
     { wave: 'noise', vol: 0.07, notes: [BEAT, BEAT, BEAT, FILL, BEAT, BEAT, BEAT, FILL].join(', ') }
   ] });
 
+  // ================================================================= VENUS  (hazy golden adventure)
+  var veProg = 'Em C G D Em C Am Bm';
+  G.synth.addSong('venus', { bpm: 132, tracks: [
+    { wave: 'pulse', duty: 0.5, vol: 0.15, gate: 0.9, notes: [
+      'G5 8, E5 8, B4 8, E5 8, G5 4, F#5 4',
+      'E5 8, C5 8, G4 8, C5 8, E5 4, D5 4',
+      'D5 8, G5 8, B5 8, A5 8, G5 4, D5 4',
+      'F#5 8, A5 8, D6 8, C6 8, A5 4, F#5 4',
+      'B5 8, G5 8, E5 8, G5 8, B5 4, A5 4',
+      'G5 8, E5 8, C5 8, E5 8, G5 4, E5 4',
+      'A5 8, E5 8, C5 8, E5 8, C6 4, A5 4',
+      'B5 4, F#5 4, D5 4, R 4' ].join(', ') },
+    { wave: 'pulse', duty: 0.125, vol: 0.07, gate: 0.55, notes: stabs(veProg) },
+    { wave: 'tri', vol: 0.32, gate: 0.85, notes: bounceBass(veProg) },
+    { wave: 'noise', vol: 0.05, notes: [BEAT, BEAT, BEAT, BEAT, BEAT, BEAT, BEAT, FILL].join(', ') }
+  ] });
+
   // ================================================================= JINGLES (play once)
   G.synth.addSong('levelclear', { bpm: 150, loop: false, tracks: [
     { wave: 'pulse', duty: 0.5, vol: 0.17, gate: 0.9, notes:

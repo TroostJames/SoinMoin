@@ -3,7 +3,7 @@
  * ---------------------------------
  * Title + Soin/Moin & World pick screen (scene 'title').
  * Left/Right choose hero, Up/Down (or Power/Z, or tap/click) choose starting world:
- *   1: EARTH   2: SPACE   3: VOLCANO
+ *   1: EARTH   2: SPACE   3: VOLCANO   4: VENUS
  * Enter or Space starts -> G.game.newGame(hero, world).
  */
 (function () {
@@ -13,9 +13,10 @@
   var WORLDS = [
     { id: 1, label: 'EARTH',   color: '#38c040', bg: '#184c20' },
     { id: 2, label: 'SPACE',   color: '#40d8ff', bg: '#102448' },
-    { id: 3, label: 'VOLCANO', color: '#ff5820', bg: '#581408' }
+    { id: 3, label: 'VOLCANO', color: '#ff5820', bg: '#581408' },
+    { id: 4, label: 'VENUS',   color: '#ffe048', bg: '#684010' }
   ];
-  var TAB_W = 68, TAB_H = 16, TAB_GAP = 8;
+  var TAB_W = 58, TAB_H = 16, TAB_GAP = 4;
   var TAB_X0 = Math.round((G.W - (WORLDS.length * TAB_W + (WORLDS.length - 1) * TAB_GAP)) / 2);
   var TAB_Y = 198;
 
@@ -125,6 +126,20 @@
         }
         ctx.fillStyle = '#281414'; ctx.fillRect(0, 180, G.W, 60);
         ctx.fillStyle = '#ff4810'; ctx.fillRect(0, 180, G.W, 4);
+      } else if (w.id === 4) {
+        var veg = ctx.createLinearGradient(0, 0, 0, 180);
+        veg.addColorStop(0, '#683410'); veg.addColorStop(0.55, '#d88820'); veg.addColorStop(1, '#ffe068');
+        ctx.fillStyle = veg; ctx.fillRect(0, 0, G.W, 180);
+        // glowing hazy Venus sun
+        ctx.fillStyle = '#fff4b0';
+        ctx.beginPath(); ctx.arc(192, 66, 26, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,228,120,0.45)';
+        for (var ci = 0; ci < 3; ci++) {
+          var vx = ((ci * 105 + this.t * 10) % (G.W + 70)) - 50;
+          ctx.fillRect(Math.round(vx), 88 + ci * 20, 62, 10);
+        }
+        ctx.fillStyle = '#783814'; ctx.fillRect(0, 180, G.W, 60);
+        ctx.fillStyle = '#c8f830'; ctx.fillRect(0, 180, G.W, 4);
       } else {
         ctx.fillStyle = '#5c94fc'; ctx.fillRect(0, 0, G.W, G.H);
         drawClouds(ctx, this.t);
@@ -163,7 +178,7 @@
       }
 
       G.text(ctx, G.input.touch ? 'POWER=WORLD   JUMP=START' : 'UP/DOWN=WORLD  ENTER=START', G.W / 2 - 6, 224, '#fff', { align: 'center', shadow: '#000' });
-      G.text(ctx, 'V3', G.W - 5, G.H - 12, '#f8d830', { align: 'right', shadow: '#000' });
+      G.text(ctx, 'V4', G.W - 5, G.H - 12, '#f8d830', { align: 'right', shadow: '#000' });
     }
   });
 })();
