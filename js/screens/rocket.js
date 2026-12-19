@@ -5,6 +5,7 @@
  *   mode 'space' (after Level 4):  countdown -> blast off from Earth -> Space World (level 5)
  *   mode 'crash' (after Level 8):  flying home -> wobble -> CRASH into a Volcano -> Volcano World (level 9)
  *   mode 'venus' (after Level 13): blast off from Volcano -> cruise past stars -> Venus World (level 14)
+ *   mode 'ocean' (after Level 18): blast off from Venus -> SPLASH into Earth's Ocean -> Ocean World (level 19)
  */
 (function () {
   'use strict';
@@ -27,7 +28,10 @@
   G.scenes.register('rocket', {
     enter: function (params) {
       params = params || {};
-      this.mode = params.mode === 'crash' ? 'crash' : params.mode === 'venus' ? 'venus' : 'space';
+      this.mode = params.mode === 'crash' ? 'crash'
+        : params.mode === 'venus' ? 'venus'
+        : params.mode === 'ocean' ? 'ocean'
+        : 'space';
       this.t = 0;
       this.stage = 0;
       this.puffs = [];
@@ -47,11 +51,13 @@
     finish: function () {
       if (this.mode === 'crash') G.scenes.go('map', { sel: 8 });
       else if (this.mode === 'venus') G.scenes.go('map', { sel: 13 });
+      else if (this.mode === 'ocean') G.scenes.go('map', { sel: 18 });
       else G.scenes.go('map', { space: true, sel: 4 });
     },
     update: function (dt) {
       this.t += dt;
       if (this.mode === 'crash') this.updateCrash(dt);
+      else if (this.mode === 'ocean') this.updateOcean(dt);
       else this.updateSpace(dt);
 
       for (var j = this.puffs.length - 1; j >= 0; j--) {
@@ -64,7 +70,7 @@
         s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 120 * dt; s.life -= dt;
         if (s.life <= 0) this.sparks.splice(k, 1);
       }
-      var endAt = this.mode === 'crash' ? END_CRASH : END_SPACE;
+      var endAt = (this.mode === 'crash' || this.mode === 'ocean') ? END_CRASH : END_SPACE;
       if (this.t >= endAt || (this.t > 1.0 && G.input.anyPressed())) this.finish();
     },
     updateSpace: function (dt) {
@@ -158,9 +164,59 @@
       }
       return 146;
     },
+    updateOcean: function (dt) {
+      if (this.stage === 0 && this.t >= 1.5) { this.stage = 1; G.audio.sfx('beep'); }
+      if (this.stage === 1 && this.t >= 2.0) { this.stage = 2; G.audio.sfx('beep'); }
+      if (this.stage === 2 && this.t >= 2.5) { this.stage = 3; G.audio.sfx('launch'); }
+      if (this.t < CRASH_AT) {
+        for (var i = 0; i < this.stars.length; i++) {
+          var st = this.stars[i];
+          st.y -= st.sp * (this.t > 1.5 ? 1.8 : 0.9) * dt;
+          if (st.y < 0) { st.y += G.H; st.x = Math.random() * G.W; }
+        }
+        if (this.t > 1.5 && Math.random() < 0.65) {
+          this.puffs.push({
+            x: G.W / 2 + Math.sin(this.t * 14) * 10,
+            y: this.crashRocketY() - 8,
+            vx: (Math.random() * 2 - 1) * 24,
+            vy: -36 - Math.random() * 28,
+            r: 4 + Math.random() * 4,
+            life: 0.6,
+            water: false
+          });
+        }
+      } else {
+        if (this.stage < 4) {
+          this.stage = 4;
+          G.audio.sfx('splash');
+          for (var sp = 0; sp < 32; sp++) {
+            var a = -Math.PI + Math.random() * Math.PI;
+            var spd = 55 + Math.random() * 110;
+            this.sparks.push({
+              x: G.W / 2, y: 176,
+              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 50,
+              c: sp % 3 === 0 ? '#fcfcfc' : sp % 2 === 0 ? '#90f0ff' : '#3098f8',
+              life: 0.85 + Math.random() * 0.45
+            });
+          }
+        }
+        if (Math.random() < 0.28) {
+          this.puffs.push({
+            x: G.W / 2 + (Math.random() * 28 - 14),
+            y: 174,
+            vx: (Math.random() * 2 - 1) * 18,
+            vy: -18 - Math.random() * 14,
+            r: 3 + Math.random() * 3,
+            life: 0.7,
+            water: true
+          });
+        }
+      }
+    },
     draw: function (ctx) {
       if (this.mode === 'crash') this.drawCrash(ctx);
       else if (this.mode === 'venus') this.drawVenus(ctx);
+      else if (this.mode === 'ocean') this.drawOcean(ctx);
       else this.drawSpace(ctx);
     },
     drawSpace: function (ctx) {
@@ -402,6 +458,99 @@
       } else {
         G.text(ctx, 'WELCOME TO VENUS!', G.W / 2, 30, '#ffe860', { align: 'center', scale: 1, shadow: '#000' });
         G.text(ctx, '5 NEW LEVELS UNLOCKED', G.W / 2, 44, '#c8ff40', { align: 'center', shadow: '#000' });
+      }
+
+      ctx.restore();
+    },
+    drawOcean: function (ctx) {
+      var mix = this.t < 1.5 ? 0 : Math.min(1, (this.t - 1.5) / 1.9);
+      var sky = mix < 0.5
+        ? lerpCol([136, 84, 24], [30, 68, 128], mix * 2)
+        : lerpCol([30, 68, 128], [64, 176, 248], (mix - 0.5) * 2);
+      rect(ctx, sky, 0, 0, G.W, G.H);
+
+      var sx = 0, sy = 0;
+      if (this.t >= 1.5 && this.t < CRASH_AT + 0.9) {
+        var mag = this.t >= CRASH_AT ? Math.max(0, (1 - (this.t - CRASH_AT) / 0.9) * 5) : 1.5;
+        sx = Math.round((Math.random() * 2 - 1) * mag);
+        sy = Math.round((Math.random() * 2 - 1) * mag);
+      }
+      ctx.save();
+      ctx.translate(sx, sy);
+
+      if (mix < 0.75) {
+        ctx.save();
+        ctx.globalAlpha = 1 - mix;
+        for (var i = 0; i < this.stars.length; i++) {
+          var st = this.stars[i];
+          rect(ctx, '#fcfcfc', st.x, st.y, st.s, st.s);
+        }
+        ctx.restore();
+      }
+
+      // Tropical ocean rises from below
+      var seaY = this.t < 1.5 ? G.H + 80 : this.t < CRASH_AT ? lerp(G.H + 80, 176, (this.t - 1.5) / (CRASH_AT - 1.5)) : 176;
+      if (seaY < G.H + 40) {
+        rect(ctx, '#1078d8', 0, seaY, G.W, G.H - seaY + 30);
+        rect(ctx, '#084898', 0, seaY + 26, G.W, G.H - seaY + 10);
+        for (var wx = 0; wx < G.W; wx += 16) {
+          var wh = Math.round(Math.sin(this.t * 5 + wx * 0.2) * 2);
+          rect(ctx, '#a0f0ff', wx, seaY + wh, 12, 3);
+        }
+      }
+
+      // Spray & smoke puffs
+      for (var j = 0; j < this.puffs.length; j++) {
+        var p = this.puffs[j];
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.water ? '#c8f8ff' : '#f0e8d0';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // Rocket plunges down and bobs gently in the ocean after splashdown
+      var ry = this.t >= CRASH_AT ? 154 + Math.sin(this.t * 4) * 3 : this.crashRocketY();
+      var wx2 = (this.t >= 1.5 && this.t < CRASH_AT) ? Math.sin(this.t * 16) * 10 : 0;
+      ctx.save();
+      ctx.translate(G.W / 2 + wx2, ry + 18);
+      if (this.t >= CRASH_AT) {
+        ctx.rotate(Math.PI - 0.18 + Math.sin(this.t * 3) * 0.08);
+      } else if (this.t >= 1.5) {
+        ctx.rotate(Math.PI + Math.sin(this.t * 12) * 0.18);
+      } else {
+        ctx.rotate(Math.PI);
+      }
+      var rf = this.t < CRASH_AT ? (Math.floor(this.t * 16) % 2) : 0;
+      G.sprites.draw(ctx, 'map.rocket', -18, -27, { scale: 1.5, frame: rf });
+      ctx.restore();
+
+      // Water droplets from splashdown
+      for (var k = 0; k < this.sparks.length; k++) {
+        var sp = this.sparks[k];
+        rect(ctx, sp.c, sp.x, sp.y, 3, 3);
+      }
+
+      // Hero & Oin pop out cheering on a little raft after splashdown!
+      if (this.t >= CRASH_AT + 0.5) {
+        var ht = this.t - (CRASH_AT + 0.5);
+        var hx = G.W / 2 - 48 - Math.min(10, ht * 16);
+        var bob = Math.sin(this.t * 4) * 2;
+        rect(ctx, '#a06830', hx - 4, 174 + bob, 24, 5);
+        G.sprites.draw(ctx, G.game.hero + '.stand', hx, 158 + bob);
+        rect(ctx, '#a06830', G.W / 2 + 34, 174 + bob, 24, 5);
+        G.sprites.draw(ctx, 'oin.cheer', G.W / 2 + 38, 158 + bob, { frame: Math.floor(this.t * 4) % 2, flipX: true });
+      }
+
+      if (this.t < 1.5) {
+        G.text(ctx, 'LEAVING VENUS...', G.W / 2, 34, '#ffe860', { align: 'center', shadow: '#000' });
+      } else if (this.t < CRASH_AT) {
+        G.text(ctx, 'HEADING TO EARTH!', G.W / 2, 36, '#80f0ff', { align: 'center', scale: 2, shadow: '#000' });
+      } else if (this.t < CRASH_AT + 1.4) {
+        G.text(ctx, 'SPLASHDOWN!!', G.W / 2, 34, '#a0f8ff', { align: 'center', scale: 2, shadow: '#000' });
+      } else {
+        G.text(ctx, 'OCEAN WORLD!', G.W / 2, 30, '#40f0ff', { align: 'center', scale: 2, shadow: '#000' });
+        G.text(ctx, '5 NEW LEVELS UNLOCKED', G.W / 2, 54, '#ffe860', { align: 'center', shadow: '#000' });
       }
 
       ctx.restore();

@@ -122,6 +122,16 @@
     'krrooyyyyyyoorrk',
     'kkkkkkkkkkkkkkkk'
   ]);
+  mush('mush.fire', pal({ r: '#e82010', o: '#ff7810', y: '#ffe840' }), [
+    '.....kkkkkk.....',
+    '...kkooyyookk...',
+    '..koorryyrrook..',
+    '.korrywwyyyrrok.',
+    '.krroyywwyyorrk.',
+    'krrrooyyyyoorrrk',
+    'krrrooorrooorrrk',
+    'kkkkkkkkkkkkkkkk'
+  ]);
 
   // ---------- shots ----------
   G.sprites.defineCanvas('shot.cloud', 12, 10, function (ctx, f) {
@@ -146,6 +156,14 @@
     rect(ctx, f ? '#40f0ff' : '#80c8ff', 1, 1, 14, 4);
     rect(ctx, '#fcfcfc', 2, 2, 12, 2);
     rect(ctx, '#ffe840', f ? 12 : 10, 1, 3, 4);
+  }, 2);
+
+  G.sprites.defineCanvas('shot.fire', 8, 8, function (ctx, f) {
+    disc(ctx, '#000', 4, 4, 4);
+    disc(ctx, '#e82808', 4, 4, 3.2);
+    disc(ctx, '#ff8818', f ? 4.4 : 3.6, f ? 3.6 : 4.4, 2.2);
+    disc(ctx, '#ffe840', f ? 3.4 : 4.6, f ? 4.4 : 3.4, 1.4);
+    rect(ctx, '#fcfcfc', f ? 3 : 4, 3, 1, 1);
   }, 2);
 
   // ---------- effects ----------

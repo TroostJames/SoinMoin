@@ -18,8 +18,9 @@
   function shootFromAllBodies(kind) {
     return function (player) {
       var now = G.level.time;
+      var cd = kind === 'fire' ? 0.22 : 0.3;
       if (player.shotReadyAt > now) return;          // small cooldown: no machine-gunning
-      player.shotReadyAt = now + 0.3;
+      player.shotReadyAt = now + cd;
       var bodies = player.bodies ? player.bodies() : [player];
       bodies.forEach(function (b) { G.shots.fire(kind, b); });
     };
@@ -40,10 +41,11 @@
       bodies.forEach(function (b) { if (b.jetBoost) b.jetBoost(false); });
     }
   });
+  G.powerups.register('fire', { name: 'FIRE', onUse: shootFromAllBodies('fire') });
 
   var COLORS = {
     grow: '#f878a8', cloud: '#fcfcfc', double: '#20a020', triple: '#2050d0',
-    destroyer: '#101010', oneup: '#e82020', shield: '#38e8ff', laser: '#38f8ff', jet: '#ff9820'
+    destroyer: '#101010', oneup: '#e82020', shield: '#38e8ff', laser: '#38f8ff', jet: '#ff9820', fire: '#ff5818'
   };
 
   class Mushroom extends G.Entity {

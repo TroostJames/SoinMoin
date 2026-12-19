@@ -119,6 +119,11 @@
         for (var k = 1; k <= 13; k++) game.beaten[String(k)] = true;
         game.saveSession('map', { sel: 13 });
         G.scenes.go('map', { sel: 13 });
+      } else if (w === 5) {
+        game.unlocked = 19;
+        for (var m = 1; m <= 18; m++) game.beaten[String(m)] = true;
+        game.saveSession('map', { sel: 18 });
+        G.scenes.go('map', { sel: 18 });
       } else {
         game.unlocked = 1;
         game.saveSession('map', { sel: 0 });
@@ -191,6 +196,13 @@
         G.scenes.go('rocket', { mode: 'venus' });
         return;
       }
+      if (id === '18') {
+        game.unlocked = Math.max(game.unlocked, 19);
+        game.saveSession('map', { sel: 18 });
+        G.events.emit('oceanSplashdown');
+        G.scenes.go('rocket', { mode: 'ocean' });
+        return;
+      }
       game.clearSession();
       G.events.emit('victory');
       G.scenes.go('victory');
@@ -222,7 +234,7 @@
   'use strict';
   var defs = {};
   G.powerups = {
-    KINDS: ['grow', 'cloud', 'double', 'triple', 'destroyer', 'shield', 'laser', 'jet'],
+    KINDS: ['grow', 'cloud', 'double', 'triple', 'destroyer', 'shield', 'laser', 'jet', 'fire'],
     register: function (kind, def) { defs[kind] = def || {}; },
     get: function (kind) { return (kind && defs[kind]) || null; }
   };

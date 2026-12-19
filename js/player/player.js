@@ -420,8 +420,8 @@
       if (def && def.onCollect) G.util.safe('collect ' + kind, def.onCollect, def, [this]);
       this.syncClones(false);
       G.audio.sfx('powerup');
-      if (G.level && (kind === 'laser' || kind === 'jet')) {
-        var pc = kind === 'laser' ? '#38f8ff' : '#ff9820';
+      if (G.level && (kind === 'laser' || kind === 'jet' || kind === 'fire')) {
+        var pc = kind === 'laser' ? '#38f8ff' : kind === 'fire' ? '#ff6818' : '#ff9820';
         G.level.spawn('popup', { x: this.cx, y: this.y - 4, text: kind.toUpperCase(), color: pc, altColor: '#fcfcfc' });
       }
       G.events.emit('powerChanged', { power: G.game.power, big: G.game.big });

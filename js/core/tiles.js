@@ -37,6 +37,7 @@
     '6': q('shield'),
     '7': q('laser'),
     '8': q('jet'),
+    '9': q('fire'),
     'U': { name: 'used', solid: true, destroyable: true, color: '#88582c' },
     'S': { name: 'block', solid: true, destroyable: true, color: '#9c4a00' },
     'C': { name: 'castle', solid: true, color: '#888888' },

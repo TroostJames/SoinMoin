@@ -150,6 +150,37 @@
     rect(ctx, '#e8f058', 0, 2, 16, 1);
     rect(ctx, '#201020', 0, 3, 16, 1);
   });
+  // Ocean sandy coral rock & sunlit turquoise beach top
+  function oceanRock(ctx) {
+    rect(ctx, '#d8a860', 0, 0, 16, 16);
+    rect(ctx, '#a87838', 0, 15, 16, 1); rect(ctx, '#a87838', 15, 0, 1, 16);
+    specks(ctx, '#f0cc80', [[2, 3], [8, 2], [11, 6], [4, 10], [12, 12], [6, 13]]);
+    specks(ctx, '#885828', [[3, 6], [10, 9], [7, 12], [13, 4]]);
+    specks(ctx, '#f080a0', [[5, 8], [12, 3]]);
+  }
+  tile('ground.ocean', oceanRock);
+  tile('ground.top.ocean', function (ctx) {
+    oceanRock(ctx);
+    rect(ctx, '#f8d888', 0, 0, 16, 4);
+    rect(ctx, '#fff0b8', 0, 0, 16, 2);
+    rect(ctx, '#c09040', 0, 4, 16, 1);
+  });
+  // Underwater deep-sea seabed stone with cyan bioluminescent rim
+  function seaStone(ctx) {
+    rect(ctx, '#184868', 0, 0, 16, 16);
+    rect(ctx, '#0c2438', 0, 0, 16, 1); rect(ctx, '#0c2438', 0, 8, 16, 1);
+    rect(ctx, '#0c2438', 0, 0, 1, 8); rect(ctx, '#0c2438', 8, 9, 1, 7);
+    rect(ctx, '#2c6888', 1, 1, 7, 1); rect(ctx, '#2c6888', 9, 9, 6, 1);
+    specks(ctx, '#40a8c0', [[4, 5], [12, 11], [6, 13]]);
+    specks(ctx, '#f07898', [[11, 3]]);
+  }
+  tile('ground.underwater', seaStone);
+  tile('ground.top.underwater', function (ctx) {
+    seaStone(ctx);
+    rect(ctx, '#3898b0', 0, 0, 16, 2);
+    rect(ctx, '#80f0ff', 0, 2, 16, 1);
+    rect(ctx, '#0c2438', 0, 3, 16, 1);
+  });
 
   // ---------------- brick ----------------
   function brick(ctx, base, light, dark, mortar) {
@@ -171,6 +202,8 @@
   tile('brick.magma', function (ctx) { brick(ctx, '#481c20', '#903824', '#240c0e', '#f85818'); });
   tile('brick.venus', function (ctx) { brick(ctx, '#c87028', '#f0b848', '#783810', '#281408'); });
   tile('brick.venuscore', function (ctx) { brick(ctx, '#683850', '#c89048', '#301428', '#1c0c18'); });
+  tile('brick.ocean', function (ctx) { brick(ctx, '#c86878', '#f0a0b0', '#883848', '#28141c'); });
+  tile('brick.underwater', function (ctx) { brick(ctx, '#246888', '#50a8c8', '#143850', '#0a1c2c'); });
 
   // ---------------- question block: 4 frames of shimmer ----------------
   var QMARK = [
@@ -301,6 +334,14 @@
   tile('treetop.mid.venuscore', function (ctx) { hoverPad(ctx, false, false, '#6c3858', '#f8d060', '#98ff50'); });
   tile('treetop.right.venuscore', function (ctx) { hoverPad(ctx, false, true, '#6c3858', '#f8d060', '#98ff50'); });
   tile('treetop.single.venuscore', function (ctx) { hoverPad(ctx, true, true, '#6c3858', '#f8d060', '#98ff50'); });
+  tile('treetop.left.ocean', function (ctx) { hoverPad(ctx, true, false, '#a06830', '#e8b878', '#40d8ff'); });
+  tile('treetop.mid.ocean', function (ctx) { hoverPad(ctx, false, false, '#a06830', '#e8b878', '#40d8ff'); });
+  tile('treetop.right.ocean', function (ctx) { hoverPad(ctx, false, true, '#a06830', '#e8b878', '#40d8ff'); });
+  tile('treetop.single.ocean', function (ctx) { hoverPad(ctx, true, true, '#a06830', '#e8b878', '#40d8ff'); });
+  tile('treetop.left.underwater', function (ctx) { hoverPad(ctx, true, false, '#287898', '#80e8ff', '#ff78a0'); });
+  tile('treetop.mid.underwater', function (ctx) { hoverPad(ctx, false, false, '#287898', '#80e8ff', '#ff78a0'); });
+  tile('treetop.right.underwater', function (ctx) { hoverPad(ctx, false, true, '#287898', '#80e8ff', '#ff78a0'); });
+  tile('treetop.single.underwater', function (ctx) { hoverPad(ctx, true, true, '#287898', '#80e8ff', '#ff78a0'); });
   tile('trunk', function (ctx) {
     rect(ctx, BLACK, 4, 0, 8, 16);
     rect(ctx, '#a06830', 5, 0, 6, 16);
@@ -334,6 +375,19 @@
   }
   tile('lava.venus', acidPool, 3);
   tile('lava.venuscore', acidPool, 3);
+  function whirlpool(ctx, f) {
+    rect(ctx, '#0c48a8', 0, 0, 16, 16);
+    rect(ctx, '#082868', 0, 9, 16, 7);
+    for (var x = 0; x < 16; x++) {
+      var h = 3 + Math.round(1.6 * Math.sin((x + f * 5) * 0.6));
+      rect(ctx, '#e8f8ff', x, 0, 1, Math.max(1, h - 1));
+      rect(ctx, '#48c0ff', x, Math.max(1, h - 1), 1, 2);
+    }
+    specks(ctx, '#a0e8ff', [[(2 + f * 5) % 16, 7], [(9 + f * 4) % 16, 11], [(13 + f * 3) % 16, 6]]);
+    specks(ctx, '#041840', [[(5 + f * 3) % 16, 13], [(11 + f * 5) % 16, 14]]);
+  }
+  tile('lava.ocean', whirlpool, 3);
+  tile('lava.underwater', whirlpool, 3);
 
   // ---------------- bridge ----------------
   tile('bridge', function (ctx) {

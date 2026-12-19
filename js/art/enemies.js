@@ -529,4 +529,86 @@
   STR_B[12] = '...kbdk.kbdk....';
   STR_B[13] = '..kkkkk.kkkkk...';
   G.sprites.define('spikestar.walk', STR_PAL, [STR_A, STR_B]);
+
+  // =========================================================================
+  // OCEAN MONSTERS (crabbot, jellybob, puffer)
+  // =========================================================================
+
+  // CrabBot: bright coral-red beach crab walker with snappy claws
+  var CRAB_PAL = { k: BLACK, r: '#e83838', o: '#ff7848', d: '#981820', w: WHITE };
+  var CRAB_A = [
+    '.kk..........kk.',
+    'krrk..kkkk..krrk',
+    'krorkkrrrrkkrokk',
+    '.kkrrrrrrrrrrkk.',
+    '.krrrrrrrrrrrrk.',
+    'krrkwwrrrrwwkrrk',
+    'krrkkrkrrkrkkrrk',
+    'krroooooooooorkk',
+    '.krrddddddddrrk.',
+    '..krrrrrrrrrrk..',
+    '...kkkkkkkkkk...',
+    '..kdk.kddk.kdk..',
+    '.kkdk.kddk.kdkk.',
+    '.kkk...kk...kkk.',
+    '................',
+    '................'
+  ];
+  var CRAB_B = CRAB_A.slice();
+  CRAB_B[11] = '...kdk.kddk.kdk.';
+  CRAB_B[12] = '..kkdk.kddk.kdk.';
+  G.sprites.define('crabbot.walk', CRAB_PAL, [CRAB_A, CRAB_B]);
+  G.sprites.define('crabbot.squish', CRAB_PAL, [[
+    '................', '................', '................', '................',
+    '................', '................', '................', '................',
+    '................', '................',
+    '..kkkkkkkkkkkk..',
+    '.krrkwwrrwwkrrk.',
+    'krrrroooooorrrrk',
+    'kddddddddddddd.k'.replace('.', 'd'),
+    'kkkkkkkkkkkkkkkk'
+  ]]);
+
+  // JellyBob: glowing pink-aqua bobbing jellyfish swimmer/flyer
+  G.sprites.defineCanvas('jellybob.fly', 16, 16, function (ctx, f) {
+    // bell dome
+    ellipse(ctx, BLACK, 8, 6, 6.5, 5);
+    ellipse(ctx, '#ff68c0', 8, 6, 5.5, 4);
+    ellipse(ctx, '#ffb8e8', 6.5, 4.5, 3, 2);
+    // cute eyes
+    rect(ctx, BLACK, 5, 6, 2, 2);
+    rect(ctx, BLACK, 9, 6, 2, 2);
+    rect(ctx, WHITE, 5, 6, 1, 1);
+    rect(ctx, WHITE, 9, 6, 1, 1);
+    // wiggling trailing tentacles
+    var o = f ? 1 : -1;
+    rect(ctx, '#ff88d0', 4 + o, 10, 2, 4);
+    rect(ctx, '#80f8ff', 7 - o, 10, 2, 5);
+    rect(ctx, '#ff88d0', 10 + o, 10, 2, 4);
+  }, 2);
+
+  // Puffer: spiky golden-teal pufferfish walker (NOT stompable!)
+  var PUF_PAL = { k: BLACK, y: '#f8d030', w: WHITE, t: '#40d8c0', o: '#c88018' };
+  var PUF_A = [
+    '...w..w..w..w...',
+    '..kykkykkykkyk..',
+    '..kkkkkkkkkkkk..',
+    '.kyyyyyyyyyyyyk.',
+    'wkyyyyyyyyyyyykw',
+    'kyytkwwyykwwtyyk',
+    'kyytkkyyykkytyyk',
+    'wkyyyyyyyyyyyykw',
+    '.kyyyooooooyyyk.',
+    '..kyoooooooooyk.',
+    '...kkkkkkkkkk...',
+    '..koyk....kyok..',
+    '.kkkkk....kkkkk.',
+    '................',
+    '................',
+    '................'
+  ];
+  var PUF_B = PUF_A.slice();
+  PUF_B[11] = '...koyk..kyok...';
+  PUF_B[12] = '..kkkkk..kkkkk..';
+  G.sprites.define('puffer.walk', PUF_PAL, [PUF_A, PUF_B]);
 })();

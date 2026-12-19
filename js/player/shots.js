@@ -116,9 +116,65 @@
     }
   }
 
+  class FireShot extends Shot {
+    constructor(props) {
+      super(props);
+      this.w = 8; this.h = 8;
+      this.vx = 185 * this.dir;
+      this.vy = 20;
+      this.gravity = 920;
+      this.solid = true;
+      this.life = 2.8;
+      this.bounces = 0;
+    }
+    pop() {
+      this.remove = true;
+      if (G.clones && G.clones.poof) {
+        G.clones.poof({ x: this.x - 2, y: this.y - 2, w: 12, h: 12 });
+      }
+    }
+    update(dt) {
+      this.life -= dt;
+      var cam = G.level.camera;
+      if (this.life <= 0 || this.x < cam.x - 40 || this.x > cam.x + G.W + 40 || this.y > G.level.map.pxH + 32) {
+        this.remove = true;
+        return;
+      }
+      this.vx = 185 * this.dir;
+      this.applyGravity(dt);
+      this.moveAndCollide(dt);
+      if (this.hitWall) {
+        G.audio.sfx('bump');
+        this.pop();
+        return;
+      }
+      if (this.onGround) {
+        this.vy = -215;
+        this.bounces += 1;
+        if (this.bounces > 5) { this.pop(); return; }
+      }
+      var self = this;
+      G.level.enemies().forEach(function (e) {
+        if (self.remove || !self.overlaps(e)) return;
+        if (e.hitBy('fire', self)) {
+          G.audio.sfx('hit');
+          self.pop();
+        }
+      });
+    }
+    draw(ctx, cam) {
+      var frame = G.sprites.frameAt('shot.fire', this.age, 16);
+      if (this.drawSprite(ctx, cam, 'shot.fire', { frame: frame, flipX: this.dir < 0 })) return;
+      var x = Math.round(this.cx) - cam.ox, y = Math.round(this.cy) - cam.oy;
+      ctx.fillStyle = '#ff5818'; ctx.fillRect(x - 4, y - 4, 8, 8);
+      ctx.fillStyle = '#ffe840'; ctx.fillRect(x - 2, y - 2, 4, 4);
+    }
+  }
+
   G.entities.register('cloudshot', CloudShot);
   G.entities.register('destroyershot', DestroyerShot);
   G.entities.register('lasershot', LaserShot);
+  G.entities.register('fireshot', FireShot);
 
   G.shots = {
     fire: function (kind, body) {
@@ -126,8 +182,8 @@
       var mine = G.level.entities.filter(function (e) { return e.type === type && e.owner === body && !e.remove; });
       if (mine.length >= MAX_SHOTS_PER_BODY) return false;
       var dir = body.facing || 1;
-      var w = kind === 'laser' ? 16 : 12;
-      var yOff = kind === 'laser' ? body.h / 2 - 3 : body.h / 2 - 5;
+      var w = kind === 'laser' ? 16 : kind === 'fire' ? 8 : 12;
+      var yOff = kind === 'laser' ? body.h / 2 - 3 : kind === 'fire' ? body.h / 2 - 4 : body.h / 2 - 5;
       var shot = G.level.spawn(type, {
         x: dir > 0 ? body.x + body.w : body.x - w,
         y: body.y + yOff,

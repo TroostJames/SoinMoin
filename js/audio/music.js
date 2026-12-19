@@ -281,6 +281,40 @@
     { wave: 'noise', vol: 0.05, notes: [BEAT, BEAT, BEAT, BEAT, BEAT, BEAT, BEAT, FILL].join(', ') }
   ] });
 
+  // ================================================================= OCEAN  (bright, sunny tropical)
+  var ocProg = 'G C D G Em C D G';
+  G.synth.addSong('ocean', { bpm: 136, tracks: [
+    { wave: 'pulse', duty: 0.5, vol: 0.16, gate: 0.85, notes: [
+      'G5 8, B5 8, D6 8, B5 8, G5 4, D5 4',
+      'C6 8, E6 8, G6 8, E6 8, C6 4, G5 4',
+      'D6 8, A5 8, F#5 8, A5 8, D6 4, A5 4',
+      'B5 8, G5 8, D5 8, G5 8, B5 2',
+      'E5 8, G5 8, B5 8, G5 8, E5 4, B4 4',
+      'C5 8, E5 8, G5 8, C6 8, E6 4, C6 4',
+      'D6 8, C6 8, A5 8, F#5 8, D5 4, F#5 4',
+      'G5 4, B5 4, G5 4, R 4' ].join(', ') },
+    { wave: 'pulse', duty: 0.125, vol: 0.08, gate: 0.55, notes: stabs(ocProg) },
+    { wave: 'tri', vol: 0.32, gate: 0.85, notes: bounceBass(ocProg) },
+    { wave: 'noise', vol: 0.06, notes: [BEAT, BEAT, BEAT, BEAT, BEAT, BEAT, BEAT, FILL].join(', ') }
+  ] });
+
+  // ================================================================= UNDERWATER  (gentle, bubbly)
+  var uwProg = 'C Am F G C Am Dm G';
+  G.synth.addSong('underwater', { bpm: 108, tracks: [
+    { wave: 'pulse', duty: 0.25, vol: 0.15, gate: 0.9, notes: [
+      'E5 4, G5 8, C6 8, B5 4, G5 4',
+      'E5 4, A5 8, C6 8, A5 4, E5 4',
+      'F5 4, A5 8, C6 8, A5 4, F5 4',
+      'G5 4, B5 8, D6 8, B5 4, G5 4',
+      'E5 8, G5 8, C6 8, G5 8, E5 4, C5 4',
+      'A5 8, E5 8, C5 8, E5 8, A4 4, C5 4',
+      'D5 8, F5 8, A5 8, F5 8, D5 4, F5 4',
+      'G5 4, D5 4, B4 4, R 4' ].join(', ') },
+    { wave: 'pulse', duty: 0.125, vol: 0.07, gate: 0.5, notes: stabs(uwProg) },
+    { wave: 'tri', vol: 0.3, gate: 0.9, notes: bounceBass(uwProg) },
+    { wave: 'noise', vol: 0.03, notes: repeat('K 4, H 4, H 4, H 4', 8) }
+  ] });
+
   // ================================================================= JINGLES (play once)
   G.synth.addSong('levelclear', { bpm: 150, loop: false, tracks: [
     { wave: 'pulse', duty: 0.5, vol: 0.17, gate: 0.9, notes:

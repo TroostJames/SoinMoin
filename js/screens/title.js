@@ -3,7 +3,7 @@
  * ---------------------------------
  * Title + Soin/Moin & World pick screen (scene 'title').
  * Left/Right choose hero, Up/Down (or Power/Z, or tap/click) choose starting world:
- *   1: EARTH   2: SPACE   3: VOLCANO   4: VENUS
+ *   1: EARTH   2: SPACE   3: VOLCANO   4: VENUS   5: OCEAN
  * Enter or Space starts -> G.game.newGame(hero, world).
  */
 (function () {
@@ -14,9 +14,10 @@
     { id: 1, label: 'EARTH',   color: '#38c040', bg: '#184c20' },
     { id: 2, label: 'SPACE',   color: '#40d8ff', bg: '#102448' },
     { id: 3, label: 'VOLCANO', color: '#ff5820', bg: '#581408' },
-    { id: 4, label: 'VENUS',   color: '#ffe048', bg: '#684010' }
+    { id: 4, label: 'VENUS',   color: '#ffe048', bg: '#684010' },
+    { id: 5, label: 'OCEAN',   color: '#40f0ff', bg: '#0c4868' }
   ];
-  var TAB_W = 58, TAB_H = 16, TAB_GAP = 4;
+  var TAB_W = 48, TAB_H = 16, TAB_GAP = 2;
   var TAB_X0 = Math.round((G.W - (WORLDS.length * TAB_W + (WORLDS.length - 1) * TAB_GAP)) / 2);
   var TAB_Y = 198;
 
@@ -141,6 +142,19 @@
         }
         ctx.fillStyle = '#783814'; ctx.fillRect(0, 180, G.W, 60);
         ctx.fillStyle = '#c8f830'; ctx.fillRect(0, 180, G.W, 4);
+      } else if (w.id === 5) {
+        var ogg = ctx.createLinearGradient(0, 0, 0, 180);
+        ogg.addColorStop(0, '#1878e0'); ogg.addColorStop(0.65, '#68d0ff'); ogg.addColorStop(1, '#c0f8ff');
+        ctx.fillStyle = ogg; ctx.fillRect(0, 0, G.W, 180);
+        drawClouds(ctx, this.t);
+        // tropical ocean horizon & sandy shore
+        ctx.fillStyle = '#1078d8'; ctx.fillRect(0, 152, G.W, 28);
+        for (var ow = 0; ow < 8; ow++) {
+          var ox = ((ow * 38 + Math.round(this.t * 14)) % (G.W + 20)) - 10;
+          ctx.fillStyle = '#a0f0ff'; ctx.fillRect(ox, 160 + (ow % 2) * 8, 12, 2);
+        }
+        ctx.fillStyle = '#d8a860'; ctx.fillRect(0, 180, G.W, 60);
+        ctx.fillStyle = '#fff0b8'; ctx.fillRect(0, 180, G.W, 4);
       } else {
         ctx.fillStyle = '#5c94fc'; ctx.fillRect(0, 0, G.W, G.H);
         drawClouds(ctx, this.t);
@@ -179,7 +193,7 @@
       }
 
       G.text(ctx, G.input.touch ? 'POWER=WORLD   JUMP=START' : 'UP/DOWN=WORLD  ENTER=START', G.W / 2 - 6, 224, '#fff', { align: 'center', shadow: '#000' });
-      G.text(ctx, 'V4', G.W - 5, G.H - 12, '#f8d830', { align: 'right', shadow: '#000' });
+      G.text(ctx, 'V5', G.W - 5, G.H - 12, '#f8d830', { align: 'right', shadow: '#000' });
     }
   });
 })();

@@ -155,4 +155,14 @@
     noise(bus, { type: 'bandpass', f0: 900, f1: 2600, t: t, dur: 0.18, vol: 0.26 });
     tone(bus, { wave: 'tri', f0: 220, f1: 580, t: t, dur: 0.14, vol: 0.16, hold: 0.5 });
   });
+
+  add('fire', function (bus, t) {
+    tone(bus, { wave: 'pulse', duty: 0.25, f0: 520, f1: 1180, t: t, dur: 0.08, vol: 0.14, hold: 0.45 });
+    noise(bus, { type: 'bandpass', f0: 2200, f1: 800, t: t, dur: 0.07, vol: 0.18 });
+  });
+
+  add('splash', function (bus, t) {
+    noise(bus, { type: 'bandpass', f0: 1400, f1: 350, t: t, dur: 0.75, vol: 0.42 });
+    tone(bus, { wave: 'sine', f0: 240, f1: 80, t: t, dur: 0.35, vol: 0.22, hold: 0.4 });
+  });
 })();

@@ -235,4 +235,45 @@
     }
   }
   G.enemies.register('spikestar', SpikeStar);
+
+  // ---------------------------------------------------------------- CrabBot (Ocean walker)
+  class CrabBot extends G.Enemy {
+    constructor(props) {
+      super(props);
+      this.w = 14; this.h = 14;
+      this.facing = -1;
+      this.color = '#e83838';
+    }
+    think(dt) {
+      this.vx = 36 * this.facing;
+      this.applyGravity(dt);
+      this.moveAndCollide(dt);
+      if (this.hitWall) this.facing = -this.hitWall;
+    }
+  }
+  G.enemies.register('crabbot', CrabBot);
+
+  // --------------------------------------------------------------- JellyBob (Ocean swimmer/flyer)
+  class JellyBob extends FlapNo {
+    constructor(props) {
+      super(props);
+      this.color = '#ff68c0';
+    }
+    draw(ctx, cam) {
+      var t = G.level ? G.level.time : 0;
+      var name = 'jellybob.fly';
+      var o = { frame: G.sprites.frameAt(name, t, 7), flipX: this.facing > 0, flipY: !this.alive };
+      if (!this.drawSprite(ctx, cam, name, o)) this.drawBox(ctx, cam);
+    }
+  }
+  G.enemies.register('jellybob', JellyBob);
+
+  // ----------------------------------------------------------------- Puffer (Ocean spiky walker)
+  class Puffer extends SpikeNo {
+    constructor(props) {
+      super(props);
+      this.color = '#f8d030';
+    }
+  }
+  G.enemies.register('puffer', Puffer);
 })();

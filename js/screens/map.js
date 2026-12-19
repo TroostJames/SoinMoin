@@ -1,12 +1,13 @@
 /*
  * map.js  (TASK E owns this file)
  * -------------------------------
- * Four-world map (scene 'map'):
+ * Five-world map (scene 'map'):
  *   World 1 - Earth (levels 1-4): grassy overworld joined by green pipes.
  *   World 2 - Space (levels 5-8): starry cosmos joined by cyan warp pads.
  *   World 3 - Volcano (levels 9-13): fiery crater land joined by magma pads.
  *   World 4 - Venus (levels 14-18): golden cloud world joined by sulfur pads.
- * Left/Right travels between unlocked spots; crossing 4<->5, 8<->9, or 13<->14 flies the rocket!
+ *   World 5 - Ocean (levels 19-23): tropical sea joined by aqua pearl pads.
+ * Left/Right travels between unlocked spots; crossing 4<->5, 8<->9, 13<->14, or 18<->19 flies the rocket!
  */
 (function () {
   'use strict';
@@ -27,18 +28,26 @@
     { x: 172, y: 124 },
     { x: 218, y: 88 }
   ];
+  var OCEAN_SPOTS = [
+    { x: 28, y: 184 },
+    { x: 76, y: 130 },
+    { x: 124, y: 180 },
+    { x: 172, y: 126 },
+    { x: 218, y: 88 }
+  ];
   var PIPE_DX = 20;
   var SINK = 0.35, UNDER = 0.25, RISE = 0.35;
 
-  function worldOf(i) { return i >= 13 ? 4 : i >= 8 ? 3 : i >= 4 ? 2 : 1; }
-  function worldRange(w) { return w === 1 ? [0, 4] : w === 2 ? [4, 8] : w === 3 ? [8, 13] : [13, 18]; }
+  function worldOf(i) { return i >= 18 ? 5 : i >= 13 ? 4 : i >= 8 ? 3 : i >= 4 ? 2 : 1; }
+  function worldRange(w) { return w === 1 ? [0, 4] : w === 2 ? [4, 8] : w === 3 ? [8, 13] : w === 4 ? [13, 18] : [18, 23]; }
   function spot(i) {
+    if (i >= 18) return OCEAN_SPOTS[Math.min(i - 18, OCEAN_SPOTS.length - 1)];
     if (i >= 13) return VENUS_SPOTS[Math.min(i - 13, VENUS_SPOTS.length - 1)];
     if (i >= 8) return VOLCANO_SPOTS[Math.min(i - 8, VOLCANO_SPOTS.length - 1)];
     if (i >= 4) return SPACE_SPOTS[Math.min(i - 4, SPACE_SPOTS.length - 1)];
     return EARTH_SPOTS[Math.min(i, EARTH_SPOTS.length - 1)];
   }
-  function pipePos(i) { var s = spot(i); return { x: s.x + (i === 12 || i === 17 ? -28 : PIPE_DX), y: s.y - 4 }; }
+  function pipePos(i) { var s = spot(i); return { x: s.x + (i === 12 || i === 17 || i === 22 ? -28 : PIPE_DX), y: s.y - 4 }; }
 
   function box(ctx, color, x, y, w, h) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
 
@@ -64,6 +73,12 @@
       if (G.sprites.draw(ctx, 'map.venuspad', x, y, { frame: f })) return;
       box(ctx, '#000', x - 1, y - 1, 18, 18);
       box(ctx, '#ffe048', x + 1, y + 1, 14, 14);
+      return;
+    }
+    if (w === 5) {
+      if (G.sprites.draw(ctx, 'map.oceanpad', x, y, { frame: f })) return;
+      box(ctx, '#000', x - 1, y - 1, 18, 18);
+      box(ctx, '#40d8ff', x + 1, y + 1, 14, 14);
       return;
     }
     if (G.sprites.draw(ctx, 'map.pipe', x, y)) return;
@@ -111,7 +126,7 @@
     },
     playMapMusic: function () {
       var w = worldOf(this.sel);
-      G.audio.playMusic(w === 4 ? 'venus' : w === 3 ? 'volcano' : w === 2 ? 'space' : 'map');
+      G.audio.playMusic(w === 5 ? 'ocean' : w === 4 ? 'venus' : w === 3 ? 'volcano' : w === 2 ? 'space' : 'map');
     },
     startMove: function (to) {
       var crossing = worldOf(this.sel) !== worldOf(to);
@@ -154,7 +169,29 @@
       var order = G.levels.order;
       var i;
 
-      if (w === 4) {
+      if (w === 5) {
+        // Ocean tropical map backdrop
+        var og = ctx.createLinearGradient(0, 0, 0, G.H);
+        og.addColorStop(0, '#1878d8'); og.addColorStop(0.5, '#0c50a8'); og.addColorStop(1, '#042860');
+        ctx.fillStyle = og; ctx.fillRect(0, 0, G.W, G.H);
+        // twinkling sea waves
+        for (var wy = 44; wy < 210; wy += 24) {
+          for (var wx2 = 0; wx2 < 8; wx2++) {
+            var ox = ((wx2 * 44 + Math.round(this.t * (wy % 48 ? 14 : -10))) % (G.W + 30)) - 15;
+            box(ctx, '#60d8ff', ox, wy, 14, 2);
+          }
+        }
+        // tiny rising bubbles
+        for (var ob = 0; ob < 14; ob++) {
+          var obx = (ob * 39 + 11) % G.W;
+          var oby = 212 - ((ob * 29 + Math.round(this.t * 18)) % 180);
+          box(ctx, '#a0f8ff', obx, oby, 2, 2);
+        }
+        box(ctx, '#d8a860', 0, 200, G.W, 18);
+        box(ctx, '#fff0b8', 0, 200, G.W, 3);
+        G.text(ctx, '< VENUS', 8, 28, '#ffe860', { shadow: '#000' });
+        G.text(ctx, 'OCEAN WORLD', G.W / 2, 10, '#60f8ff', { align: 'center', shadow: '#000' });
+      } else if (w === 4) {
         // Venus golden cloud map backdrop
         var vng = ctx.createLinearGradient(0, 0, 0, G.H);
         vng.addColorStop(0, '#5c2e10'); vng.addColorStop(0.5, '#c87c20'); vng.addColorStop(1, '#f8cc48');
@@ -171,6 +208,10 @@
         box(ctx, '#98d818', 0, 200, G.W, 18);
         box(ctx, '#f8f868', 0, 200, G.W, 3);
         G.text(ctx, '< VOLCANO', 8, 28, '#ffe898', { shadow: '#000' });
+        if (G.game.isUnlocked('19')) {
+          G.sprites.draw(ctx, 'map.rocket', 202, 26 + Math.round(Math.sin(this.t * 4) * 2), { frame: Math.floor(this.t * 8) % 2 });
+          G.text(ctx, 'OCEAN >', 196, 44, '#60f8ff', { align: 'right', shadow: '#000' });
+        }
         G.text(ctx, 'VENUS WORLD', G.W / 2, 10, '#ffe860', { align: 'center', shadow: '#000' });
       } else if (w === 3) {
         // Volcano fiery map backdrop
@@ -240,7 +281,8 @@
         var open = G.game.isUnlocked(order[i + 1]);
         for (var k = 1; k < 8; k++) {
           var px = Math.round(a.x + 8 + (b.x - a.x) * k / 8), py = Math.round(a.y + 8 + (b.y - a.y) * k / 8);
-          var dotCol = w === 4 ? (open ? '#e8ff60' : '#685020')
+          var dotCol = w === 5 ? (open ? '#60f8ff' : '#184068')
+                     : w === 4 ? (open ? '#e8ff60' : '#685020')
                      : w === 3 ? (open ? '#ff9820' : '#4a2018')
                      : w === 2 ? (open ? '#60e8ff' : '#304068')
                      : (open ? '#e8c880' : '#608060');
@@ -252,20 +294,20 @@
       for (i = startIdx; i < endIdx; i++) {
         var id = order[i], s = spot(i);
         var unlocked = G.game.isUnlocked(id), done = !!G.game.beaten[id];
-        var isBossSpot = (i === 3 || i === 7 || i === 12 || i === 17);
+        var isBossSpot = (i === 3 || i === 7 || i === 12 || i === 17 || i === 22);
         var iconName = 'map.level' + (i + 1);
         var iw = isBossSpot ? 32 : 16;
         ctx.save();
         if (!unlocked) ctx.globalAlpha = 0.45;
         if (!G.sprites.draw(ctx, iconName, s.x - iw / 2, s.y - iw / 2)) {
           box(ctx, '#000', s.x - 9, s.y - 9, 18, 18);
-          box(ctx, unlocked ? (w === 4 ? '#e8a820' : w === 3 ? '#ff5018' : w === 2 ? '#4080e8' : '#d82020') : '#808080', s.x - 8, s.y - 8, 16, 16);
+          box(ctx, unlocked ? (w === 5 ? '#20a8e8' : w === 4 ? '#e8a820' : w === 3 ? '#ff5018' : w === 2 ? '#4080e8' : '#d82020') : '#808080', s.x - 8, s.y - 8, 16, 16);
           G.text(ctx, String(i + 1), s.x, s.y - 3, '#fff', { align: 'center' });
         }
         ctx.restore();
         if (!unlocked && !isBossSpot) box(ctx, 'rgba(60,60,60,0.5)', s.x - 8, s.y - 8, 16, 16);
         if (done) G.text(ctx, '*', s.x, s.y - (isBossSpot ? 24 : 18), '#f8d830', { align: 'center', shadow: '#000' });
-        if (i < endIdx - 1 || w < 4) drawConnector(ctx, pipePos(i).x, pipePos(i).y, w, this.t);
+        if (i < endIdx - 1 || w < 5) drawConnector(ctx, pipePos(i).x, pipePos(i).y, w, this.t);
       }
 
       this.drawHero(ctx, w);
@@ -274,7 +316,7 @@
       var lvl = G.levels.get(order[this.sel]);
       G.text(ctx, 'TITLE', 4, 4, '#fff', { shadow: '#000' });
       box(ctx, 'rgba(0,0,0,0.68)', 0, 216, G.W, 24);
-      G.text(ctx, (lvl ? lvl.name : 'LEVEL ' + (this.sel + 1)).toUpperCase(), 8, 222, w === 4 ? '#ffe860' : w === 3 ? '#ffb060' : w === 2 ? '#a8e8ff' : '#fff');
+      G.text(ctx, (lvl ? lvl.name : 'LEVEL ' + (this.sel + 1)).toUpperCase(), 8, 222, w === 5 ? '#80f8ff' : w === 4 ? '#ffe860' : w === 3 ? '#ffb060' : w === 2 ? '#a8e8ff' : '#fff');
       G.text(ctx, String(G.game.hero).toUpperCase() + ' @x' + G.game.lives, G.W - 8, 222, '#fff', { align: 'right' });
     },
     drawHero: function (ctx, w) {
@@ -303,7 +345,7 @@
       }
       ctx.restore();
       if (!m && Math.floor(this.t * 3) % 2 === 0 && this.auto == null) {
-        G.text(ctx, G.input.touch ? 'JUMP' : 'ENTER', s.x, s.y - 30, w === 4 ? '#ffe860' : w === 3 ? '#ffe060' : w === 2 ? '#60f0ff' : '#fff', { align: 'center', shadow: '#000' });
+        G.text(ctx, G.input.touch ? 'JUMP' : 'ENTER', s.x, s.y - 30, w === 5 ? '#80f8ff' : w === 4 ? '#ffe860' : w === 3 ? '#ffe060' : w === 2 ? '#60f0ff' : '#fff', { align: 'center', shadow: '#000' });
       }
     }
   });

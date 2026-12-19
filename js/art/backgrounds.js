@@ -424,4 +424,81 @@
       rect(ctx, i % 2 ? '#d8ff50' : '#ffd840', Math.round(bx), Math.round(by), 2, 2);
     }
   });
+
+  // ---------------- ocean: bright tropical sky, puffy clouds, palm islands, sparkling ocean horizon ----------------
+  function islandPic() {
+    return pic('palmIsland', 72, 48, function (c) {
+      // sandy mound
+      disc(c, '#e8c068', 36, 46, 26);
+      disc(c, '#f8e090', 32, 38, 18);
+      c.fillStyle = '#38a838'; c.fillRect(16, 40, 40, 8);
+      // curved palm trunk
+      c.fillStyle = '#7c4c1c';
+      c.fillRect(36, 16, 4, 24); c.fillRect(38, 10, 4, 8);
+      // palm fronds
+      c.fillStyle = '#289830';
+      c.fillRect(24, 8, 16, 4); c.fillRect(40, 8, 16, 4);
+      c.fillRect(28, 4, 12, 4); c.fillRect(40, 4, 12, 4);
+      c.fillStyle = '#60d848';
+      c.fillRect(28, 6, 10, 2); c.fillRect(42, 6, 10, 2);
+    });
+  }
+  G.backgrounds.register('ocean', function (ctx, cam, time) {
+    var cx = cam.x || 0;
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#2090f0'); g.addColorStop(0.55, '#68d0ff'); g.addColorStop(0.75, '#b8f0ff');
+    g.addColorStop(0.76, '#1078d8'); g.addColorStop(1, '#0848a0');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // warm tropical sun
+    disc(ctx, '#fff8c0', Math.round(mod(196 - cx * 0.03, 340) - 30), 34, 18);
+    disc(ctx, '#fcfcfc', Math.round(mod(196 - cx * 0.03, 340) - 30), 34, 12);
+    // puffy drifting clouds
+    var cl = cloudPic();
+    stampRow(ctx, cl, cx * 0.12 + time * 4, 150, 18, 0);
+    stampRow(ctx, cl, cx * 0.18 + time * 5, 190, 56, 80);
+    // far palm islands along the horizon
+    stampRow(ctx, islandPic(), cx * 0.25, 210, 136, 30);
+    // shimmering animated sea waves
+    for (var wy = 182; wy < H; wy += 8) {
+      var shift = (time * (wy % 16 ? 16 : -12) + cx * 0.4);
+      for (var i = 0; i < 10; i++) {
+        var wx = mod(i * 34 - shift, W + 24) - 12;
+        rect(ctx, wy < 198 ? '#a0f0ff' : '#40a8f8', Math.round(wx), wy, 10, 2);
+      }
+    }
+  });
+
+  // ---------------- underwater: cobalt-to-navy deep sea, shimmering sunbeams, kelp, rising bubbles ----------------
+  G.backgrounds.register('underwater', function (ctx, cam, time) {
+    var cx = cam.x || 0;
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#1068a8'); g.addColorStop(0.45, '#083868'); g.addColorStop(1, '#041838');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // sunlit diagonal god-rays swaying gently from the surface
+    for (var r = 0; r < 5; r++) {
+      var rx = mod(r * 72 - cx * 0.12 + Math.sin(time * 0.9 + r) * 12, W + 80) - 40;
+      ctx.fillStyle = 'rgba(130, 235, 255, 0.10)';
+      ctx.beginPath();
+      ctx.moveTo(rx, 0); ctx.lineTo(rx + 26, 0); ctx.lineTo(rx - 18, H); ctx.lineTo(rx - 44, H);
+      ctx.closePath(); ctx.fill();
+    }
+    // far underwater coral/rock ridge
+    hills(ctx, cx * 0.25, GROUND_Y + 8, 180, 68, '#0c3058', '#185080');
+    // swaying kelp stalks in the midground
+    for (var k = 0; k < 8; k++) {
+      var kx = mod(k * 44 - cx * 0.4, W + 40) - 20;
+      for (var seg = 0; seg < 10; seg++) {
+        var sway = Math.round(Math.sin(time * 2.2 + k + seg * 0.5) * 3);
+        rect(ctx, seg % 2 ? '#187858' : '#289868', Math.round(kx + sway), GROUND_Y - seg * 8, 4, 8);
+      }
+    }
+    // rising shimmering bubbles
+    for (var b = 0; b < 18; b++) {
+      var bx = mod(b * 43 - cx * 0.35 + Math.sin(time * 2 + b) * 5, W + 10) - 5;
+      var by = H - mod(b * 29 + time * (18 + (b % 3) * 8), H);
+      var sz = b % 4 === 0 ? 3 : 2;
+      rect(ctx, '#90f0ff', Math.round(bx), Math.round(by), sz, sz);
+      if (sz === 3) rect(ctx, '#fcfcfc', Math.round(bx), Math.round(by), 1, 1);
+    }
+  });
 })();

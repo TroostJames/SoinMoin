@@ -326,4 +326,63 @@
     rect(ctx, '#f8ff80', 14, 22, 4, 8);
     rect(ctx, '#e8a830', 0, 29, 32, 3);
   });
+
+  // ---- Ocean World icons (levels 19-23) ----
+  def('oceanpad', 16, 16, function (ctx, f) {
+    disc(ctx, '#000', 8, 8, 7);
+    disc(ctx, '#0c5898', 8, 8, 6);
+    disc(ctx, f ? '#60f8ff' : '#28b8f0', 8, 8, 4.2);
+    disc(ctx, '#fcfcfc', 8, 8, f ? 2.2 : 1.5);
+  }, 2);
+
+  def('level19', 16, 16, function (ctx) {                // Sunny Pier (sandy isle + palm + rocket splash)
+    disc(ctx, BLACK, 8, 12, 7.5);
+    disc(ctx, '#f0cc70', 8, 12, 6.5);
+    rect(ctx, '#2088e8', 0, 12, 16, 4);
+    rect(ctx, '#a0f0ff', 1, 12, 5, 1); rect(ctx, '#a0f0ff', 10, 13, 4, 1);
+    rect(ctx, '#7c4c1c', 7, 5, 2, 6);
+    rect(ctx, '#38c040', 4, 3, 8, 3);
+  });
+  def('level20', 16, 16, function (ctx) {                // Coral Dive (pink coral + bubbles)
+    rect(ctx, '#083868', 0, 0, 16, 16);
+    rect(ctx, '#f06090', 3, 9, 10, 6);
+    rect(ctx, '#ff98b8', 4, 5, 3, 6); rect(ctx, '#ff98b8', 9, 6, 3, 5);
+    rect(ctx, '#ff6080', 6, 3, 3, 8);
+    rect(ctx, '#a0f8ff', 2, 3, 2, 2); rect(ctx, '#fcfcfc', 12, 2, 2, 2);
+  });
+  def('level21', 16, 16, function (ctx) {                // Storm Reef (rocky arch + wave)
+    rect(ctx, '#2868b8', 0, 0, 16, 16);
+    disc(ctx, BLACK, 8, 11, 6.5);
+    disc(ctx, '#587890', 8, 11, 5.5);
+    rect(ctx, '#184078', 6, 10, 4, 6);
+    rect(ctx, '#e8f8ff', 0, 12, 16, 2); rect(ctx, '#60d0ff', 0, 14, 16, 2);
+    rect(ctx, '#ffe840', 10, 2, 2, 4);
+  });
+  def('level22', 16, 16, function (ctx) {                // Sunken Ruins (mossy pillar)
+    rect(ctx, '#083058', 0, 0, 16, 16);
+    rect(ctx, BLACK, 4, 2, 8, 13);
+    rect(ctx, '#488898', 5, 3, 6, 11);
+    rect(ctx, '#78c8d0', 5, 3, 2, 11);
+    rect(ctx, '#38b878', 4, 2, 8, 2);
+    rect(ctx, '#90f8ff', 7, 7, 2, 3);
+  });
+  def('level23', 32, 32, function (ctx) {                // Kraken Citadel (32x32 sunken coral palace!)
+    function coralTower(x, top) {
+      rect(ctx, BLACK, x, top, 8, 30 - top);
+      rect(ctx, '#185078', x + 1, top + 1, 6, 28 - top);
+      rect(ctx, '#38a0c0', x + 1, top + 1, 2, 28 - top);
+      rect(ctx, '#ff78a8', x + 3, top + 3, 2, 5);
+      rect(ctx, '#80f8ff', x + 2, top - 2, 4, 2);
+    }
+    coralTower(2, 6); coralTower(22, 6);
+    rect(ctx, BLACK, 8, 10, 16, 20);
+    rect(ctx, '#144468', 9, 11, 14, 18);
+    rect(ctx, '#48b8d0', 9, 11, 14, 2);
+    // glowing pearl dome + turquoise portal
+    disc(ctx, BLACK, 16, 8, 6); disc(ctx, '#60f8ff', 16, 8, 5); disc(ctx, '#fcfcfc', 14, 6, 2);
+    rect(ctx, BLACK, 11, 18, 10, 12);
+    rect(ctx, '#ff6090', 12, 19, 8, 11);
+    rect(ctx, '#ffe888', 14, 22, 4, 8);
+    rect(ctx, '#38c0e0', 0, 29, 32, 3);
+  });
 })();
