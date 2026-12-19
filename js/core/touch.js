@@ -106,12 +106,15 @@
   });
   document.addEventListener('contextmenu', function (e) { if (G.input.touch) e.preventDefault(); });
 
-  // Custom button labels/layout API (used by Crazy Land to adapt controls per stage).
-  var DEFAULT_LABELS = { left: '\u25c0\ufe0e', right: '\u25b6\ufe0e', jump: 'JUMP', sword: 'SWORD', power: 'POWER' };
+  // Custom button labels/layout API (used by Crazy Land & Mini Games to adapt controls per stage).
+  var DEFAULT_LABELS = { left: '\u25c0\ufe0e', right: '\u25b6\ufe0e', up: '\u25b2\ufe0e', down: '\u25bc\ufe0e', jump: 'JUMP', sword: 'SWORD', power: 'POWER' };
   G.touch = {
-    setMode: function (crazyOn, labels) {
+    setMode: function (crazyOn, labels, opts) {
+      opts = opts || {};
       if (crazyOn) document.body.classList.add('crazy');
       else document.body.classList.remove('crazy');
+      if (opts.dpad) document.body.classList.add('dpad');
+      else document.body.classList.remove('dpad');
       var map = labels || DEFAULT_LABELS;
       Object.keys(DEFAULT_LABELS).forEach(function (act) {
         var el = root ? root.querySelector('[data-action="' + act + '"]') : null;
@@ -119,7 +122,7 @@
       });
       applySize();
     },
-    reset: function () { G.touch.setMode(false, DEFAULT_LABELS); }
+    reset: function () { G.touch.setMode(false, DEFAULT_LABELS, { dpad: false }); }
   };
 
   if (!root) return;

@@ -227,7 +227,7 @@
       this.paused = false;
       this.confirm = null;
       this.page = Math.floor(this.sel / PER_PAGE);
-      if (G.touch && G.touch.setMode) G.touch.setMode(true, HUB_LABELS);
+      if (G.touch && G.touch.setMode) G.touch.setMode(true, HUB_LABELS, { dpad: true });
       music('crazy');
     },
 
@@ -241,7 +241,7 @@
       this.paused = false;
       this.confirm = null;
       this.state = makeState(this, def);
-      if (G.touch && G.touch.setMode) G.touch.setMode(true, def.labels);
+      if (G.touch && G.touch.setMode) G.touch.setMode(true, def.labels, { dpad: !!def.dpad });
       music(def.music || 'overworld');
       sfx('confirm');
       if (def.init) def.init(this.state);

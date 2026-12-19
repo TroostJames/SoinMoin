@@ -270,7 +270,7 @@
 
   // ---------------------------------------------------------------- 6. FROG HOP
   G.miniGames.register('froghop', {
-    title: 'FROG HOP', color: '#40f080', bg: '#103820', music: 'overworld',
+    title: 'FROG HOP', color: '#40f080', bg: '#103820', music: 'overworld', dpad: true,
     hint: 'HOP TO THE TOP GOAL!',
     labels: { left: '\u25c0\ufe0e', right: '\u25b6\ufe0e', jump: 'HOP ^', sword: 'BACK v', power: 'HOP ^' },
     icon: function (ctx, cx, cy) {
@@ -371,7 +371,7 @@
 
   // ---------------------------------------------------------------- 8. SNAKE RUSH
   G.miniGames.register('snake', {
-    title: 'SNAKE', color: '#40f0ff', bg: '#0c2828', music: 'ocean',
+    title: 'SNAKE', color: '#40f0ff', bg: '#0c2828', music: 'ocean', dpad: true,
     hint: 'EAT APPLES & GROW LONG!',
     labels: { left: '\u25c0\ufe0e', right: '\u25b6\ufe0e', jump: 'UP ^', sword: 'DN v', power: 'BOOST' },
     icon: function (ctx, cx, cy) {
@@ -460,7 +460,7 @@
 
   // ---------------------------------------------------------------- 10. MEMORY MATCH
   G.miniGames.register('memory', {
-    title: 'MEMORY', color: '#b858ff', bg: '#200c38', music: 'title',
+    title: 'MEMORY', color: '#b858ff', bg: '#200c38', music: 'title', dpad: true,
     hint: 'MATCH ALL 6 PAIRS!',
     labels: { left: '\u25c0\ufe0e', right: '\u25b6\ufe0e', jump: 'FLIP!', sword: 'FLIP!', power: 'FLIP!' },
     icon: function (ctx, cx, cy) {

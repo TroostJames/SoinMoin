@@ -71,6 +71,20 @@
     background: linear-gradient(145deg, rgba(255, 240, 80, 0.92), rgba(255, 80, 220, 0.88));
     transform: scale(0.95);
   }
+  /* Optional UP/DOWN buttons shown when a mini-game sets dpad: true */
+  #touch .extra { display: none; }
+  body.touch.dpad #touch .extra { display: flex; }
+  body.touch.dpad #touch [data-action="left"],
+  body.touch.dpad #touch [data-action="right"],
+  body.touch.dpad #touch [data-action="up"],
+  body.touch.dpad #touch [data-action="down"] {
+    width: calc(66px * var(--k, 1)); height: calc(66px * var(--k, 1));
+    font-size: calc(28px * var(--k, 1));
+  }
+  body.touch.dpad #touch [data-action="left"]  { left: calc(12px * var(--k, 1) + env(safe-area-inset-left)); bottom: calc(66px * var(--k, 1) + env(safe-area-inset-bottom)); }
+  body.touch.dpad #touch [data-action="right"] { left: calc(132px * var(--k, 1) + env(safe-area-inset-left)); bottom: calc(66px * var(--k, 1) + env(safe-area-inset-bottom)); }
+  body.touch.dpad #touch [data-action="up"]    { left: calc(72px * var(--k, 1) + env(safe-area-inset-left)); bottom: calc(126px * var(--k, 1) + env(safe-area-inset-bottom)); }
+  body.touch.dpad #touch [data-action="down"]  { left: calc(72px * var(--k, 1) + env(safe-area-inset-left)); bottom: calc(6px * var(--k, 1) + env(safe-area-inset-bottom)); }
 </style>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
@@ -84,6 +98,8 @@
 <div id="touch">
   <div data-action="left">&#9664;&#xFE0E;</div>
   <div data-action="right">&#9654;&#xFE0E;</div>
+  <div data-action="up" class="extra">&#9650;&#xFE0E;</div>
+  <div data-action="down" class="extra">&#9660;&#xFE0E;</div>
   <div data-action="jump">JUMP</div>
   <div data-action="sword">SWORD</div>
   <div data-action="power">POWER</div>
@@ -176,6 +192,7 @@
 <script src="js/screens/crazyland.js"></script>
 <script src="js/screens/minigames.js"></script>
 <script src="js/minigames/pack1.js"></script>
+<script src="js/minigames/pack2.js"></script>
 
 <!-- 8. START (integrator) - must be last -->
 <script src="js/core/main.js"></script>
