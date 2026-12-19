@@ -177,7 +177,11 @@
         G.text(ctx, wd.label, tx + TAB_W / 2, TAB_Y + 5, active ? '#fff' : '#909098', { align: 'center', shadow: '#000' });
       }
 
-      G.text(ctx, G.input.touch ? 'POWER=WORLD   JUMP=START' : 'UP/DOWN=WORLD  ENTER=START', G.W / 2 - 6, 224, '#fff', { align: 'center', shadow: '#000' });
+      var hint = G.input.padActive
+        ? 'D-PAD=WORLD   A/B=START'
+        : (G.input.touch ? 'POWER=WORLD   JUMP=START' : 'UP/DOWN=WORLD  ENTER=START');
+      G.text(ctx, hint, G.W / 2 - 4, 224, '#fff', { align: 'center', shadow: '#000' });
+      if (G.input.gamepad) G.text(ctx, 'PAD', 5, G.H - 12, '#60ff80', { shadow: '#000' });
       G.text(ctx, 'V4', G.W - 5, G.H - 12, '#f8d830', { align: 'right', shadow: '#000' });
     }
   });

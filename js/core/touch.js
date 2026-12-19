@@ -86,7 +86,13 @@
   }
 
   window.addEventListener('pointerdown', function (e) {
-    if (e.pointerType === 'touch') show();
+    if (e.pointerType === 'touch') {
+      show();
+      if (G.input.padActive) {
+        G.input.padActive = false;
+        document.body.classList.remove('pad-active');
+      }
+    }
     unlock();
     if (!G.input.touch) return;
     fingers[e.pointerId] = null;
