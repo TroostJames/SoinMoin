@@ -45,6 +45,7 @@
 
   G.scenes.register('title', {
     enter: function () {
+      if (G.game && G.game.clearSession) G.game.clearSession();
       this.sel = HEROES.indexOf(G.game.hero);
       if (this.sel < 0) this.sel = 0;
       this.worldIdx = 0;

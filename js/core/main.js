@@ -57,7 +57,7 @@
   if (G.params.level) {
     G.game.newGame(G.game.hero);
     G.game.startLevel(G.params.level);
-  } else {
+  } else if (!G.game.tryResume || !G.game.tryResume()) {
     G.scenes.go('title');
   }
   requestAnimationFrame(frame);

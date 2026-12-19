@@ -20,6 +20,9 @@
 (function () {
   'use strict';
 
+  var SAVE_KEY = 'soinmoin.session';
+  var MAX_RESUME_MS = 5 * 60 * 1000;
+
   var game = G.game = {
     hero: G.params.hero === 'moin' ? 'moin' : 'soin',
     lives: G.CONFIG.START_LIVES,
@@ -30,6 +33,66 @@
     beaten: {},
     levelId: null,
     checkpoint: null,
+
+    saveSession: function (sceneName, extra) {
+      var name = sceneName || (G.scenes && G.scenes.currentName) || '';
+      if (name !== 'level' && name !== 'map') return;
+      extra = extra || {};
+      var sel = extra.sel != null
+        ? extra.sel
+        : (G.scenes && G.scenes.current && typeof G.scenes.current.sel === 'number' ? G.scenes.current.sel : 0);
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          hero: game.hero,
+          lives: game.lives,
+          big: !!game.big,
+          shield: !!game.shield,
+          power: game.power || null,
+          unlocked: game.unlocked,
+          beaten: game.beaten || {},
+          levelId: game.levelId || null,
+          checkpoint: game.checkpoint || null,
+          scene: name,
+          sel: sel,
+          ts: Date.now()
+        }));
+      } catch (e) { /* storage unavailable */ }
+    },
+
+    clearSession: function () {
+      try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
+    },
+
+    tryResume: function () {
+      var raw = null;
+      try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { return false; }
+      if (!raw) return false;
+      var s;
+      try { s = JSON.parse(raw); } catch (e) { game.clearSession(); return false; }
+      if (!s || typeof s.ts !== 'number' || (Date.now() - s.ts) > MAX_RESUME_MS) {
+        game.clearSession();
+        return false;
+      }
+      if (s.scene !== 'level' && s.scene !== 'map') return false;
+      game.hero = s.hero === 'moin' ? 'moin' : 'soin';
+      game.lives = Math.max(1, Number(s.lives) || G.CONFIG.START_LIVES);
+      game.big = !!s.big;
+      game.shield = !!s.shield;
+      game.power = s.power || null;
+      game.unlocked = Math.max(1, Number(s.unlocked) || 1);
+      game.beaten = (s.beaten && typeof s.beaten === 'object') ? s.beaten : {};
+      game.levelId = s.levelId ? String(s.levelId) : null;
+      game.checkpoint = s.checkpoint || null;
+      if (s.scene === 'level' && game.levelId && G.levels.has(game.levelId)) {
+        G.scenes.go('level', { id: game.levelId });
+        return true;
+      }
+      if (s.scene === 'map') {
+        G.scenes.go('map', { sel: typeof s.sel === 'number' ? s.sel : 0 });
+        return true;
+      }
+      return false;
+    },
 
     newGame: function (hero, startWorld) {
       var w = startWorld || 1;
@@ -44,17 +107,21 @@
       if (w === 2) {
         game.unlocked = 5;
         for (var i = 1; i <= 4; i++) game.beaten[String(i)] = true;
+        game.saveSession('map', { sel: 4 });
         G.scenes.go('map', { sel: 4 });
       } else if (w === 3) {
         game.unlocked = 9;
         for (var j = 1; j <= 8; j++) game.beaten[String(j)] = true;
+        game.saveSession('map', { sel: 8 });
         G.scenes.go('map', { sel: 8 });
       } else if (w === 4) {
         game.unlocked = 14;
         for (var k = 1; k <= 13; k++) game.beaten[String(k)] = true;
+        game.saveSession('map', { sel: 13 });
         G.scenes.go('map', { sel: 13 });
       } else {
         game.unlocked = 1;
+        game.saveSession('map', { sel: 0 });
         G.scenes.go('map', { sel: 0 });
       }
     },
@@ -67,6 +134,7 @@
       }
       if (game.checkpoint && game.checkpoint.levelId !== id) game.checkpoint = null;
       game.levelId = id;
+      game.saveSession('level');
       G.scenes.go('level', { id: id });
     },
 
@@ -77,9 +145,11 @@
       game.shield = false;
       game.power = null;
       if (game.lives <= 0) {
+        game.clearSession();
         G.events.emit('gameOver');
         G.scenes.go('gameover');
       } else {
+        game.saveSession('level');
         G.scenes.go('level', { id: game.levelId });
       }
     },
@@ -91,32 +161,37 @@
       game.checkpoint = null;
       var idx = G.levels.order.indexOf(id);
       if (idx >= 0) game.unlocked = Math.max(game.unlocked, idx + 2);
+      game.saveSession('map', { sel: Math.max(0, Math.min(game.unlocked, G.levels.order.length) - 1) });
       G.scenes.go('map', { justBeaten: id });
     },
 
-    // Called after beating level 4 (rocket to space!), level 8 (crash into volcano!), or level 13 (victory!).
+    // Called after beating level 4 (rocket to space!), level 8 (crash into volcano!), or level 13 (venus!).
     winGame: function () {
       var id = game.levelId;
       game.beaten[id] = true;
       game.checkpoint = null;
       if (id === '4') {
         game.unlocked = Math.max(game.unlocked, 5);
+        game.saveSession('map', { sel: 4 });
         G.events.emit('rocketLaunch');
         G.scenes.go('rocket', { mode: 'space' });
         return;
       }
       if (id === '8') {
         game.unlocked = Math.max(game.unlocked, 9);
+        game.saveSession('map', { sel: 8 });
         G.events.emit('volcanoCrash');
         G.scenes.go('rocket', { mode: 'crash' });
         return;
       }
       if (id === '13') {
         game.unlocked = Math.max(game.unlocked, 14);
+        game.saveSession('map', { sel: 13 });
         G.events.emit('venusLaunch');
         G.scenes.go('rocket', { mode: 'venus' });
         return;
       }
+      game.clearSession();
       G.events.emit('victory');
       G.scenes.go('victory');
     },
@@ -127,6 +202,14 @@
       return idx >= 0 && idx < game.unlocked;
     }
   };
+
+  // Persist current mid-game progress immediately before a charger-triggered reload or hide.
+  function flushSession() { game.saveSession(); }
+  window.addEventListener('pagehide', flushSession);
+  window.addEventListener('beforeunload', flushSession);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) flushSession();
+  });
 })();
 
 /*

@@ -87,6 +87,27 @@
         else { this.sel = from >= 0 ? from : top; this.auto = null; }
       } else this.auto = null;
       this.playMapMusic();
+      var self = this;
+      this._onPointer = function (e) {
+        if (G.scenes.current !== self || G.scenes.currentName !== 'map') return;
+        var canvas = document.getElementById('game');
+        if (!canvas) return;
+        var r = canvas.getBoundingClientRect();
+        var cx = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+        var cy = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+        var px = (cx - r.left) * G.W / r.width;
+        var py = (cy - r.top) * G.H / r.height;
+        if (px >= 0 && px <= 44 && py >= 0 && py <= 20) {
+          if (G.audio && G.audio.sfx) G.audio.sfx('select');
+          G.scenes.go('title');
+        }
+      };
+      var cv = document.getElementById('game');
+      if (cv) cv.addEventListener('pointerdown', this._onPointer);
+    },
+    exit: function () {
+      var cv = document.getElementById('game');
+      if (cv && this._onPointer) cv.removeEventListener('pointerdown', this._onPointer);
     },
     playMapMusic: function () {
       var w = worldOf(this.sel);
@@ -251,6 +272,7 @@
 
       // info panel
       var lvl = G.levels.get(order[this.sel]);
+      G.text(ctx, 'TITLE', 4, 4, '#fff', { shadow: '#000' });
       box(ctx, 'rgba(0,0,0,0.68)', 0, 216, G.W, 24);
       G.text(ctx, (lvl ? lvl.name : 'LEVEL ' + (this.sel + 1)).toUpperCase(), 8, 222, w === 4 ? '#ffe860' : w === 3 ? '#ffb060' : w === 2 ? '#a8e8ff' : '#fff');
       G.text(ctx, String(G.game.hero).toUpperCase() + ' @x' + G.game.lives, G.W - 8, 222, '#fff', { align: 'right' });
