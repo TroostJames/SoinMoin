@@ -72,6 +72,16 @@
     'kppppppppppppppk',
     'kkkkkkkkkkkkkkkk'
   ]);
+  mush('mush.quadruple', pal({ p: '#9028e8', y: '#ffe840', s: '#fcfcfc' }), [
+    '.....kkkkkk.....',
+    '...kkyyssyykk...',
+    '..kpyyssssyypk..',
+    '.kpssppyyppsspk.',
+    '.kssppyssypsssk.',
+    'kppyyppssppyyppk',
+    'kppppyyyyyyppppk',
+    'kkkkkkkkkkkkkkkk'
+  ]);
   mush('mush.destroyer', pal({ p: '#181818', r: '#d82020' }), [
     '.....kkkkkk.....',
     '...kkpprrppkk...',
@@ -377,6 +387,51 @@
     '..krrk..',
     '...kk...',
     '........'
+  ]);
+  // ---------- collectible coin (10x12, 4 spinning frames) ----------
+  G.sprites.defineCanvas('coin', 10, 12, function (ctx, f) {
+    var widths = [4, 2.8, 1.4, 2.8];
+    var rw = widths[f % 4];
+    var cx = 5, cy = 6;
+    for (var y = 0; y < 12; y++) {
+      var dy = (y + 0.5 - cy) / 5.4;
+      if (Math.abs(dy) > 1) continue;
+      var hw = Math.sqrt(1 - dy * dy) * (rw + 0.9);
+      var x0 = Math.round(cx - hw), x1 = Math.round(cx + hw);
+      rect(ctx, '#000', x0, y, Math.max(1, x1 - x0), 1);
+    }
+    for (var y2 = 1; y2 < 11; y2++) {
+      var dy2 = (y2 + 0.5 - cy) / 4.4;
+      if (Math.abs(dy2) > 1) continue;
+      var hw2 = Math.sqrt(1 - dy2 * dy2) * rw;
+      var ix0 = Math.round(cx - hw2), ix1 = Math.round(cx + hw2);
+      if (ix1 > ix0) {
+        rect(ctx, '#f8b800', ix0, y2, ix1 - ix0, 1);
+        if (ix1 - ix0 >= 3) {
+          rect(ctx, '#ffe840', ix0, y2, Math.max(1, ix1 - ix0 - 1), 1);
+          rect(ctx, '#d87800', ix1 - 1, y2, 1, 1);
+        }
+      }
+    }
+    if (f % 4 === 0) {
+      rect(ctx, '#d87800', 4, 3, 2, 6);
+      rect(ctx, '#fcfcfc', 4, 3, 1, 5);
+    } else if (f % 4 === 2) {
+      rect(ctx, '#fcfcfc', 4, 2, 1, 8);
+    } else {
+      rect(ctx, '#fcfcfc', 4, 3, 1, 4);
+    }
+  }, 4);
+
+  G.sprites.define('ui.coin', { k: '#000', y: '#ffe840', g: '#f8b800', d: '#d87800', w: '#fcfcfc' }, [
+    '..kkkk..',
+    '.kwyygk.',
+    'kwygydgk',
+    'kwygydgk',
+    'kyygydgk',
+    'kgyyygdk',
+    '.kggddk.',
+    '..kkkk..'
   ]);
   G.sprites.define('ui.cursor', { k: '#000', w: '#fcfcfc', y: '#f8d830' }, [
     'kk......',

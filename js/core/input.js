@@ -19,7 +19,8 @@
 
   var KEYMAP = {
     ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
-    Space: 'jump', KeyX: 'sword', KeyZ: 'power', Enter: 'start', NumpadEnter: 'start'
+    Space: 'jump', KeyX: 'sword', KeyZ: 'power', Enter: 'start', NumpadEnter: 'start',
+    KeyQ: 'nextpow', KeyE: 'nextpow', Tab: 'nextpow', ShiftLeft: 'nextpow', ShiftRight: 'nextpow'
   };
 
   var held = {}, pressed = {}, released = {};

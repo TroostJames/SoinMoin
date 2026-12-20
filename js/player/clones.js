@@ -58,7 +58,7 @@
     },
 
     sync: function (player, quiet) {
-      var want = G.game.power === 'double' ? 1 : G.game.power === 'triple' ? 2 : 0;
+      var want = G.game.power === 'double' ? 1 : G.game.power === 'triple' ? 2 : G.game.power === 'quadruple' ? 3 : 0;
       var list = player.clones;
       while (list.length > want) {
         var gone = list.pop();
@@ -70,7 +70,7 @@
         c.ownerPlayer = player;
         c.syncSize();
         var n = list.length + 1, placed = false;
-        var offsets = [-player.facing * SPACING * n, player.facing * SPACING * n, 0];
+        var offsets = [-player.facing * SPACING * n, player.facing * SPACING * n, -player.facing * SPACING * (n + 1), player.facing * SPACING * (n + 1), 0];
         for (var i = 0; i < offsets.length && !placed; i++) {
           var nx = player.x + (player.w - c.w) / 2 + offsets[i], ny = player.y + player.h - c.h;
           if (!rectSolid(nx, ny, c.w, c.h)) { c.x = nx; c.y = ny; placed = true; }

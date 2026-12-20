@@ -33,6 +33,7 @@
     '2': q('cloud'),
     '3': q('double'),
     '4': q('triple'),
+    'Q': q('quadruple'),
     '5': q('destroyer'),
     '6': q('shield'),
     '7': q('laser'),

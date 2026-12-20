@@ -23,12 +23,19 @@
   var SAVE_KEY = 'soinmoin.session';
   var MAX_RESUME_MS = 5 * 60 * 1000;
 
+  var SELECTABLE_POWERS = [
+    'cloud', 'double', 'triple', 'quadruple', 'destroyer',
+    'laser', 'jet', 'fire', 'megaflower', 'iceflower', 'speedmush', 'magnetmush'
+  ];
+
   var game = G.game = {
     hero: G.params.hero === 'moin' ? 'moin' : 'soin',
     lives: G.CONFIG.START_LIVES,
+    coins: 0,
     big: false,
     shield: false,
     power: null,
+    inventory: [],
     unlocked: 1,
     beaten: {},
     levelId: null,
@@ -45,9 +52,11 @@
         localStorage.setItem(SAVE_KEY, JSON.stringify({
           hero: game.hero,
           lives: game.lives,
+          coins: game.coins || 0,
           big: !!game.big,
           shield: !!game.shield,
           power: game.power || null,
+          inventory: Array.isArray(game.inventory) ? game.inventory.slice() : [],
           unlocked: game.unlocked,
           beaten: game.beaten || {},
           levelId: game.levelId || null,
@@ -76,9 +85,13 @@
       if (s.scene !== 'level' && s.scene !== 'map') return false;
       game.hero = s.hero === 'moin' ? 'moin' : 'soin';
       game.lives = Math.max(1, Number(s.lives) || G.CONFIG.START_LIVES);
+      game.coins = Math.max(0, Math.min(99, Number(s.coins) || 0));
       game.big = !!s.big;
       game.shield = !!s.shield;
       game.power = s.power || null;
+      game.inventory = Array.isArray(s.inventory)
+        ? s.inventory.filter(function (k, i, arr) { return SELECTABLE_POWERS.indexOf(k) >= 0 && arr.indexOf(k) === i; })
+        : [];
       game.unlocked = Math.max(1, Number(s.unlocked) || 1);
       game.beaten = (s.beaten && typeof s.beaten === 'object') ? s.beaten : {};
       game.levelId = s.levelId ? String(s.levelId) : null;
@@ -98,9 +111,11 @@
       var w = startWorld || 1;
       game.hero = hero || game.hero;
       game.lives = G.CONFIG.START_LIVES;
+      game.coins = 0;
       game.big = false;
       game.shield = false;
       game.power = null;
+      game.inventory = [];
       game.beaten = {};
       game.levelId = null;
       game.checkpoint = null;
@@ -208,6 +223,67 @@
       G.scenes.go('victory');
     },
 
+    // Add coins; every 100 coins grants a free 1-UP life.
+    addCoin: function (n) {
+      var add = n == null ? 1 : n;
+      game.coins = (game.coins || 0) + add;
+      var gotOneUp = false;
+      while (game.coins >= 100) {
+        game.coins -= 100;
+        game.lives += 1;
+        gotOneUp = true;
+      }
+      if (gotOneUp) G.events.emit('oneUp', { lives: game.lives, fromCoins: true });
+      G.events.emit('coinChanged', { coins: game.coins, oneUp: gotOneUp });
+      return gotOneUp;
+    },
+
+    isSelectablePower: function (kind) {
+      return SELECTABLE_POWERS.indexOf(kind) >= 0;
+    },
+
+    addToInventory: function (kind) {
+      if (SELECTABLE_POWERS.indexOf(kind) < 0) return false;
+      if (!Array.isArray(game.inventory)) game.inventory = [];
+      if (game.inventory.indexOf(kind) >= 0) return false;
+      game.inventory.push(kind);
+      return true;
+    },
+
+    selectPower: function (kind) {
+      if (!Array.isArray(game.inventory)) game.inventory = [];
+      if (kind !== null && game.inventory.indexOf(kind) < 0) return false;
+      if (game.power === kind) return false;
+      game.power = kind;
+      if (kind === 'megaflower') game.big = true;
+      var p = G.level && G.level.player;
+      if (p && !p.dead) {
+        if (kind === 'jet') { p.airJumps = 1; p.jetFuel = 2; }
+        if (p.syncSize) p.syncSize();
+        if (p.syncClones) p.syncClones(false);
+        if (G.level && kind) {
+          var def = G.powerups.get(kind);
+          var label = (def && def.name) ? def.name : kind.toUpperCase();
+          G.level.spawn('popup', { x: p.cx, y: p.y - 6, text: label, color: '#ffe840', altColor: '#fcfcfc', life: 0.55 });
+        }
+      }
+      G.audio.sfx('select');
+      G.events.emit('powerChanged', { power: game.power, big: game.big, shield: game.shield });
+      game.saveSession();
+      return true;
+    },
+
+    cyclePower: function () {
+      if (!Array.isArray(game.inventory) || game.inventory.length === 0) return false;
+      if (game.inventory.length === 1) {
+        if (game.power !== game.inventory[0]) return game.selectPower(game.inventory[0]);
+        return false;
+      }
+      var idx = game.inventory.indexOf(game.power);
+      var next = game.inventory[(idx + 1) % game.inventory.length];
+      return game.selectPower(next);
+    },
+
     // Is this level id open on the map?
     isUnlocked: function (id) {
       var idx = G.levels.order.indexOf(String(id));
@@ -234,7 +310,7 @@
   'use strict';
   var defs = {};
   G.powerups = {
-    KINDS: ['grow', 'cloud', 'double', 'triple', 'destroyer', 'shield', 'laser', 'jet', 'fire', 'megaflower', 'iceflower', 'speedmush', 'magnetmush', 'starmush'],
+    KINDS: ['grow', 'cloud', 'double', 'triple', 'quadruple', 'destroyer', 'shield', 'laser', 'jet', 'fire', 'megaflower', 'iceflower', 'speedmush', 'magnetmush', 'starmush'],
     register: function (kind, def) { defs[kind] = def || {}; },
     get: function (kind) { return (kind && defs[kind]) || null; }
   };

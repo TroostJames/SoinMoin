@@ -198,4 +198,9 @@
     noise(bus, { type: 'highpass', f0: 1400, t: t, dur: 0.18, vol: 0.24 });
     run(bus, t, [659, 880, 1047, 1319], 0.045, { duty: 0.5, vol: 0.14, dur: 0.11, hold: 0.65 });
   });
+
+  add('coin', function (bus, t) {
+    tone(bus, { duty: 0.5, f0: 988, t: t, dur: 0.075, vol: 0.15, hold: 0.85 });
+    tone(bus, { duty: 0.5, f0: 1319, t: t + 0.065, dur: 0.24, vol: 0.15, hold: 0.45 });
+  });
 })();

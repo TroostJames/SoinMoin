@@ -63,6 +63,9 @@
       var start = data.start;
       var cp = G.game.checkpoint;
       if (cp && cp.levelId === id) start = cp;
+
+      this.populateCoinsAndBoxes(start);
+
       if (G.Player) {
         this.player = new G.Player({ type: 'player' });
       } else {
@@ -75,6 +78,138 @@
       }
       this.player.active = true;
       this.camera.follow(this.player.cx, this.player.cy, this.map, 0, true);
+    }
+
+    populateCoinsAndBoxes(start) {
+      var map = this.map;
+      if (!map || map.w < 12 || map.h < 6) return;
+
+      // Deterministic PRNG seeded by level id so layouts feel crafted and consistent.
+      var seed = 2166136261;
+      var sid = String(this.id || '1');
+      for (var s = 0; s < sid.length; s++) {
+        seed ^= sid.charCodeAt(s);
+        seed = Math.imul(seed, 16777619);
+      }
+      function rnd() {
+        seed ^= seed << 13; seed >>>= 0;
+        seed ^= seed >> 17; seed >>>= 0;
+        seed ^= seed << 5; seed >>>= 0;
+        return (seed >>> 0) / 4294967296;
+      }
+
+      var BOX_TILES = ['Q', 'F', 'I', 'V', 'M', 'R', '9', '8', '7', '6', '5', '4', '3', '2', '1'];
+      var deck = BOX_TILES.slice();
+      for (var d = deck.length - 1; d > 0; d--) {
+        var j = Math.floor(rnd() * (d + 1));
+        var tmp = deck[d]; deck[d] = deck[j]; deck[j] = tmp;
+      }
+
+      function isAir(tx, ty) {
+        if (tx < 0 || tx >= map.w || ty < 0 || ty >= map.h) return false;
+        var ch = map.get(tx, ty);
+        return ch === '.' || ch === ' ';
+      }
+      function isFloor(tx, ty) {
+        var ch = map.get(tx, ty);
+        if (ch === '[' || ch === ']' || ch === '(' || ch === ')' || ch === 'X' || ch === 'L') return false;
+        var def = map.def(tx, ty);
+        return !!(def && (def.solid || def.oneway) && !def.deadly);
+      }
+
+      var avoid = [];
+      if (start) avoid.push({ x: start.x, r: 3 });
+      (this.data.entities || []).forEach(function (e) {
+        if (e.type === 'goal') avoid.push({ x: e.x, r: 3 });
+        else if (e.type === 'axe') avoid.push({ x: e.x, r: 4 });
+        else if (e.type === 'checkpoint') avoid.push({ x: e.x, r: 2 });
+        else if (e.type === 'ohno' || e.type === 'boss' || e.type === 'dragon' || e.type === 'king') avoid.push({ x: e.x, r: 5 });
+      });
+      function nearAvoid(tx) {
+        for (var a = 0; a < avoid.length; a++) {
+          if (Math.abs(tx - avoid[a].x) <= avoid[a].r) return true;
+        }
+        return false;
+      }
+
+      // Collect safe ground spots across the level.
+      var boxCands = [];
+      var coinSpots = [];
+      for (var tx = 2; tx < map.w - 2; tx++) {
+        for (var ty = 4; ty < map.h; ty++) {
+          if (!isFloor(tx, ty) || !isAir(tx, ty - 1)) continue;
+          if (!nearAvoid(tx)) {
+            coinSpots.push({ tx: tx, ty: ty });
+            // Try placing a reachable ? block 3 tiles (or 4 tiles) above floor.
+            var heights = [3, 4];
+            for (var hi = 0; hi < heights.length; hi++) {
+              var by = ty - heights[hi];
+              if (by < 2) continue;
+              if (isAir(tx, by) && isAir(tx, by - 1) && isAir(tx, by + 1) && isAir(tx, by + 2) &&
+                  !map.isSolid(tx - 1, by) && !map.isSolid(tx + 1, by)) {
+                boxCands.push({ tx: tx, ty: by });
+                break;
+              }
+            }
+          }
+          break; // topmost walkable floor per column
+        }
+      }
+
+      // 1) Add plenty of extra ? power-up boxes spread evenly across the level.
+      var isSmallBoss = map.w <= 22;
+      var targetBoxes = isSmallBoss ? Math.min(3, boxCands.length) : Math.min(18, Math.max(12, Math.floor(map.w / 8)));
+      var placedBoxes = [];
+      if (boxCands.length > 0 && targetBoxes > 0) {
+        var step = Math.max(1, boxCands.length / targetBoxes);
+        for (var bi = 0; bi < targetBoxes; bi++) {
+          var startIdx = Math.floor(bi * step);
+          var endIdx = Math.min(boxCands.length, Math.floor((bi + 1) * step));
+          var picked = null;
+          for (var c = startIdx; c < Math.max(startIdx + 1, endIdx); c++) {
+            var cand = boxCands[c];
+            var tooClose = false;
+            for (var pb = 0; pb < placedBoxes.length; pb++) {
+              if (Math.abs(cand.tx - placedBoxes[pb].tx) < (isSmallBoss ? 2 : 3)) { tooClose = true; break; }
+            }
+            if (!tooClose) { picked = cand; break; }
+          }
+          if (picked) {
+            var tileCh = deck[placedBoxes.length % deck.length];
+            map.set(picked.tx, picked.ty, tileCh);
+            placedBoxes.push(picked);
+          }
+        }
+      }
+
+      // 2) Add arcs and rows of golden coins across walkable sections (100 coins = 1-UP).
+      var coinUsed = {};
+      var self = this;
+      function placeCoin(tx, ty) {
+        var key = tx + ',' + ty;
+        if (coinUsed[key] || !isAir(tx, ty)) return;
+        coinUsed[key] = true;
+        self.spawnAtTile('coin', tx, ty, {});
+      }
+
+      if (coinSpots.length > 0) {
+        var groups = isSmallBoss ? 2 : Math.min(16, Math.max(8, Math.floor(map.w / 10)));
+        var gStep = Math.max(1, Math.floor(coinSpots.length / groups));
+        for (var gi = 0; gi < groups; gi++) {
+          var idx = gi * gStep + Math.floor(rnd() * Math.max(1, Math.min(3, gStep)));
+          if (idx >= coinSpots.length) break;
+          var anchor = coinSpots[idx];
+          var arc = gi % 2 === 1;
+          var len = isSmallBoss ? 3 : (3 + Math.floor(rnd() * 3));
+          for (var ci = 0; ci < len; ci++) {
+            var cx = anchor.tx + ci;
+            var cy = anchor.ty - (arc ? (ci === 0 || ci === len - 1 ? 1 : 2) : 1);
+            if (cx >= 1 && cx < map.w - 1 && cy >= 2 && cy < map.h - 1) {
+              placeCoin(cx, cy);
+            }
+          }
+        }
+      }
     }
 
     // ---------- spawning ----------
@@ -117,8 +252,7 @@
       if (d.item) {
         this.map.set(tx, ty, 'U');
         this.map.addBump(tx, ty);
-        var rareKeep = (d.item === 'megaflower' || d.item === 'iceflower' || d.item === 'starmush');
-        var kind = (!rareKeep && Math.random() < (G.CONFIG.ONE_UP_CHANCE || 0)) ? 'oneup' : d.item;
+        var kind = (Math.random() < (G.CONFIG.ONE_UP_CHANCE || 0)) ? 'oneup' : d.item;
         G.audio.sfx('powerup_appear');
         this.spawn('mushroom', { x: tx * T, y: ty * T, kind: kind, fromBlock: true });
       } else if (d.breakable && G.game.big) {
@@ -284,6 +418,9 @@
         this.openPause();
         return;
       }
+      if (this.state === 'play' && G.input.pressed('nextpow') && G.game.cyclePower) {
+        G.game.cyclePower();
+      }
       this.time += dt;
       this.map.update(dt);
 
@@ -404,7 +541,7 @@
         return;
       }
       this._onPointer = function (e) {
-        if (!G.level || !G.level.paused) return;
+        if (!G.level) return;
         var canvas = document.getElementById('game');
         if (!canvas) return;
         var r = canvas.getBoundingClientRect();
@@ -412,7 +549,11 @@
         var cy = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
         var px = (cx - r.left) * G.W / r.width;
         var py = (cy - r.top) * G.H / r.height;
-        G.level.handlePauseTap(px, py);
+        if (G.level.paused) {
+          G.level.handlePauseTap(px, py);
+        } else if (G.hud && G.hud.handleTap && G.hud.handleTap(px, py)) {
+          if (e.preventDefault) e.preventDefault();
+        }
       };
       var cv = document.getElementById('game');
       if (cv) cv.addEventListener('pointerdown', this._onPointer);

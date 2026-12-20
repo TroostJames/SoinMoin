@@ -398,7 +398,7 @@
       // Everyone gets a moment of safety so one enemy can't eat all the clones at once.
       this.bodies().forEach(function (b) { b.invuln = 1; });
       this.clonesNow = this.clones.length;
-      G.game.power = this.clones.length === 0 ? null : this.clones.length === 1 ? 'double' : 'triple';
+      G.game.power = this.clones.length === 0 ? null : this.clones.length === 1 ? 'double' : this.clones.length === 2 ? 'triple' : 'quadruple';
       G.events.emit('powerChanged', { power: G.game.power, big: G.game.big });
       G.events.emit('playerHurt', { clone: true });
     }
@@ -442,12 +442,13 @@
       if (kind === 'grow') G.game.big = true;
       else if (kind === 'megaflower') { G.game.big = true; G.game.power = kind; }
       else G.game.power = kind;
+      if (G.game.addToInventory) G.game.addToInventory(kind);
       if (kind === 'jet') { this.airJumps = 1; this.jetFuel = 2; }
       this.syncSize();
       var def = G.powerups.get(kind);
       if (def && def.onCollect) G.util.safe('collect ' + kind, def.onCollect, def, [this]);
       this.syncClones(false);
-      G.audio.sfx(kind === 'megaflower' ? 'confetti' : 'powerup');
+      G.audio.sfx(kind === 'megaflower' || kind === 'quadruple' ? 'confetti' : 'powerup');
       var labels = {
         laser: ['#38f8ff', 'LASER'],
         jet: ['#ff9820', 'JET'],
@@ -455,7 +456,8 @@
         megaflower: ['#ffe840', 'MEGA FLOWER!'],
         iceflower: ['#80f8ff', 'ICE FLOWER!'],
         speedmush: ['#ffe830', 'SPEED UP!'],
-        magnetmush: ['#ff4888', 'MAGNET!']
+        magnetmush: ['#ff4888', 'MAGNET!'],
+        quadruple: ['#c868ff', 'QUAD x4!']
       };
       if (G.level && labels[kind]) {
         G.level.spawn('popup', { x: this.cx, y: this.y - 4, text: labels[kind][1], color: labels[kind][0], altColor: '#fcfcfc' });
