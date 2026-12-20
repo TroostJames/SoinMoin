@@ -61,6 +61,7 @@
       this.jetFuel = 0;
       this.jetCool = 0;
       this.jetFx = 0;
+      this.starTimer = 0;
       this.w = 12; this.h = 15;
       this.syncSize();
     }
@@ -90,6 +91,7 @@
       if (this.swordCool > 0) this.swordCool -= dt;
       if (this.jetCool > 0) this.jetCool -= dt;
       if (this.jetFx > 0) this.jetFx -= dt;
+      if (this.starTimer > 0) this.starTimer -= dt;
       this.syncSize();
       this.prevBottom = this.y + this.h;
 
@@ -105,9 +107,12 @@
 
     runAndJump(dt, cmd) {
       var dir = cmd.dir;
+      var fast = G.game.power === 'speedmush' || this.starTimer > 0;
+      var spdMul = fast ? 1.38 : 1;
+      var jmpMul = G.game.power === 'speedmush' ? 1.1 : 1;
       if (dir) {
         this.runTime = (Math.sign(this.vx) === dir || this.vx === 0) ? this.runTime + dt : 0;
-        var top = this.runTime > RUN_AFTER ? RUN_SPEED : WALK_SPEED;
+        var top = (this.runTime > RUN_AFTER ? RUN_SPEED : WALK_SPEED) * spdMul;
         var turning = this.vx * dir < -40;                // moving the other way: skid
         var accel = turning && this.onGround ? SKID_DECEL : this.onGround ? GROUND_ACCEL : AIR_ACCEL;
         if (Math.abs(this.vx) > top && Math.sign(this.vx) === dir) accel = GROUND_FRICTION;  // slow down gently
@@ -122,7 +127,7 @@
       if (this.onGround) { this.airJumps = 1; this.jetFuel = 2; }
       this.jumpBuffer = cmd.jumpPressed ? JUMP_BUFFER : this.jumpBuffer - dt;
       if (this.jumpBuffer > 0 && this.coyote > 0) {
-        this.vy = -(JUMP_SPEED + (Math.abs(this.vx) > WALK_SPEED + 5 ? RUN_JUMP_BONUS : 0));
+        this.vy = -Math.round((JUMP_SPEED + (Math.abs(this.vx) > WALK_SPEED + 5 ? RUN_JUMP_BONUS : 0)) * jmpMul);
         this.coyote = 0; this.jumpBuffer = 0;
         this.jumping = true;
         if (!this.isClone) G.audio.sfx('jump');
@@ -201,7 +206,10 @@
       G.level.enemies().forEach(function (e) {
         if (!self.overlaps(e) || self.owner.dead || self.removed) return;
         var fromAbove = self.vy > 0 && self.prevBottom <= e.y + 8;
-        if (fromAbove && e.stompable) {
+        if (self.starTimer > 0) {
+          e.hitBy('destroyer', self);
+          if (!self.isClone) G.audio.sfx('star');
+        } else if (fromAbove && e.stompable) {
           e.hitBy('stomp', self);
           self.vy = I.down('jump') ? -STOMP_BOUNCE_HELD : -STOMP_BOUNCE;
           self.stompGrace = 0.2;
@@ -254,6 +262,16 @@
         ctx.fillRect(fx + 3, fy, 2, 2);
       }
       if (this.swordTime > 0) this.drawSword(ctx, cam);
+      if (this.starTimer > 0 || G.game.power === 'megaflower') {
+        var cols = ['#ff3888', '#ffe840', '#40f0ff', '#40ff90', '#a858ff'];
+        var ac = cols[Math.floor(this.age * (this.starTimer > 0 ? 18 : 8)) % cols.length];
+        var ar = Math.max(this.w, this.h) * (this.starTimer > 0 ? 0.7 : 0.62);
+        var ax = Math.round(this.cx) - cam.ox, ay = Math.round(this.cy) - cam.oy;
+        ctx.save();
+        ctx.strokeStyle = ac; ctx.lineWidth = this.starTimer > 0 ? 2 : 1;
+        ctx.beginPath(); ctx.arc(ax, ay, ar, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
       if (G.game.shield) {
         var r = Math.max(this.w, this.h) * 0.62 + Math.sin(this.age * 8) * 1;
         var sx = Math.round(this.cx) - cam.ox;
@@ -330,7 +348,7 @@
     hurt(source) { this.hurtBody(this, source); }
 
     hurtBody(body, source) {
-      if (this.dead || body.invuln > 0) return;
+      if (this.dead || body.invuln > 0 || body.starTimer > 0) return;
       if (G.game.shield) {
         G.game.shield = false;
         this.bodies().forEach(function (b) { b.invuln = 1.5; });
@@ -413,16 +431,34 @@
         G.events.emit('powerChanged', { power: G.game.power, big: G.game.big, shield: true });
         return;
       }
-      if (kind === 'grow') G.game.big = true; else G.game.power = kind;
+      if (kind === 'starmush') {
+        this.starTimer = 10;
+        this.bodies().forEach(function (b) { b.starTimer = 10; });
+        G.audio.sfx('confetti');
+        if (G.level) G.level.spawn('popup', { x: this.cx, y: this.y - 4, text: 'STAR POWER!', color: '#ffe840', altColor: '#ff48b8' });
+        G.events.emit('powerChanged', { power: G.game.power, big: G.game.big, shield: G.game.shield });
+        return;
+      }
+      if (kind === 'grow') G.game.big = true;
+      else if (kind === 'megaflower') { G.game.big = true; G.game.power = kind; }
+      else G.game.power = kind;
       if (kind === 'jet') { this.airJumps = 1; this.jetFuel = 2; }
       this.syncSize();
       var def = G.powerups.get(kind);
       if (def && def.onCollect) G.util.safe('collect ' + kind, def.onCollect, def, [this]);
       this.syncClones(false);
-      G.audio.sfx('powerup');
-      if (G.level && (kind === 'laser' || kind === 'jet' || kind === 'fire')) {
-        var pc = kind === 'laser' ? '#38f8ff' : kind === 'fire' ? '#ff6818' : '#ff9820';
-        G.level.spawn('popup', { x: this.cx, y: this.y - 4, text: kind.toUpperCase(), color: pc, altColor: '#fcfcfc' });
+      G.audio.sfx(kind === 'megaflower' ? 'confetti' : 'powerup');
+      var labels = {
+        laser: ['#38f8ff', 'LASER'],
+        jet: ['#ff9820', 'JET'],
+        fire: ['#ff6818', 'FIRE'],
+        megaflower: ['#ffe840', 'MEGA FLOWER!'],
+        iceflower: ['#80f8ff', 'ICE FLOWER!'],
+        speedmush: ['#ffe830', 'SPEED UP!'],
+        magnetmush: ['#ff4888', 'MAGNET!']
+      };
+      if (G.level && labels[kind]) {
+        G.level.spawn('popup', { x: this.cx, y: this.y - 4, text: labels[kind][1], color: labels[kind][0], altColor: '#fcfcfc' });
       }
       G.events.emit('powerChanged', { power: G.game.power, big: G.game.big });
     }

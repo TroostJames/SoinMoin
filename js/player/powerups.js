@@ -42,10 +42,36 @@
     }
   });
   G.powerups.register('fire', { name: 'FIRE', onUse: shootFromAllBodies('fire') });
+  G.powerups.register('megaflower', { name: 'MEGA FLWR', onUse: shootFromAllBodies('megaflower') });
+  G.powerups.register('iceflower', { name: 'ICE FLWR', onUse: shootFromAllBodies('iceflower') });
+  G.powerups.register('speedmush', { name: 'SPEED' });
+  G.powerups.register('starmush', { name: 'STAR' });
+  G.powerups.register('magnetmush', {
+    name: 'MAGNET',
+    onUse: function (player) {
+      var now = G.level.time;
+      if (player.shotReadyAt > now) return;
+      player.shotReadyAt = now + 0.55;
+      G.audio.sfx('bumper');
+      if (G.clones && G.clones.poof) G.clones.poof({ x: player.x - 10, y: player.y - 10, w: player.w + 20, h: player.h + 20 });
+      G.level.entities.forEach(function (e) {
+        if (e.remove) return;
+        var dx = e.cx - player.cx, dy = e.cy - player.cy;
+        var d = Math.sqrt(dx * dx + dy * dy);
+        if (e.type === 'mushroom' && d < 160) {
+          e.x = player.x; e.y = player.y;
+        } else if (e.isEnemy && e.alive && d < 88) {
+          if (e.hitBy) e.hitBy('destroyer', player);
+        }
+      });
+      if (G.level) G.level.spawn('popup', { x: player.cx, y: player.y - 6, text: 'PULSE!', color: '#40f0ff', altColor: '#ff4888', life: 0.5 });
+    }
+  });
 
   var COLORS = {
     grow: '#f878a8', cloud: '#fcfcfc', double: '#20a020', triple: '#2050d0',
-    destroyer: '#101010', oneup: '#e82020', shield: '#38e8ff', laser: '#38f8ff', jet: '#ff9820', fire: '#ff5818'
+    destroyer: '#101010', oneup: '#e82020', shield: '#38e8ff', laser: '#38f8ff', jet: '#ff9820', fire: '#ff5818',
+    megaflower: '#ff48b8', iceflower: '#40d8ff', speedmush: '#ffe830', magnetmush: '#ff2848', starmush: '#ffe840'
   };
 
   class Mushroom extends G.Entity {
@@ -63,10 +89,17 @@
         if (this.rising <= 0) { this.z = 0; this.x += 1; }
         return;
       }
-      this.vx = 50 * this.facing;
-      this.applyGravity(dt);
-      this.moveAndCollide(dt);
-      if (this.hitWall) this.facing = -this.hitWall;
+      var isFlower = (this.kind === 'megaflower' || this.kind === 'iceflower');
+      if (isFlower) {
+        this.vx = 0;
+        this.applyGravity(dt);
+        this.moveAndCollide(dt);
+      } else {
+        this.vx = 50 * this.facing;
+        this.applyGravity(dt);
+        this.moveAndCollide(dt);
+        if (this.hitWall) this.facing = -this.hitWall;
+      }
       var p = G.level.player;
       if (p && !p.dead && this.touchedBy(p)) { p.collectPowerup(this.kind); this.remove = true; }
     }
@@ -77,7 +110,9 @@
       return false;
     }
     draw(ctx, cam) {
-      if (this.drawSprite(ctx, cam, 'mush.' + this.kind)) return;
+      var name = 'mush.' + this.kind;
+      var frame = G.sprites.frameAt(name, this.age, 6);
+      if (this.drawSprite(ctx, cam, name, { frame: frame })) return;
       this.drawBox(ctx, cam, COLORS[this.kind]);
     }
   }

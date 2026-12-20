@@ -117,7 +117,8 @@
       if (d.item) {
         this.map.set(tx, ty, 'U');
         this.map.addBump(tx, ty);
-        var kind = Math.random() < (G.CONFIG.ONE_UP_CHANCE || 0) ? 'oneup' : d.item;
+        var rareKeep = (d.item === 'megaflower' || d.item === 'iceflower' || d.item === 'starmush');
+        var kind = (!rareKeep && Math.random() < (G.CONFIG.ONE_UP_CHANCE || 0)) ? 'oneup' : d.item;
         G.audio.sfx('powerup_appear');
         this.spawn('mushroom', { x: tx * T, y: ty * T, kind: kind, fromBlock: true });
       } else if (d.breakable && G.game.big) {

@@ -234,7 +234,7 @@
   'use strict';
   var defs = {};
   G.powerups = {
-    KINDS: ['grow', 'cloud', 'double', 'triple', 'destroyer', 'shield', 'laser', 'jet', 'fire'],
+    KINDS: ['grow', 'cloud', 'double', 'triple', 'destroyer', 'shield', 'laser', 'jet', 'fire', 'megaflower', 'iceflower', 'speedmush', 'magnetmush', 'starmush'],
     register: function (kind, def) { defs[kind] = def || {}; },
     get: function (kind) { return (kind && defs[kind]) || null; }
   };

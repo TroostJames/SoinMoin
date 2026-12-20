@@ -171,25 +171,128 @@
     }
   }
 
+  class MegaShot extends Shot {
+    constructor(props) {
+      super(props);
+      this.w = 12; this.h = 12;
+      this.vx = 250 * this.dir;
+      this.vy = props.vy || 0;
+      this.hit = [];
+      this.life = 1.5;
+    }
+    update(dt) {
+      this.life -= dt;
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      var cam = G.level.camera;
+      if (this.life <= 0 || this.x < cam.x - 40 || this.x > cam.x + G.W + 40 || this.y < -20 || this.y > G.level.map.pxH + 32) {
+        this.remove = true; return;
+      }
+      this.move(dt);
+    }
+    move() {
+      var self = this, map = G.level.map;
+      var tx = Math.floor((this.dir > 0 ? this.x + this.w : this.x) / T);
+      var ty = Math.floor(this.cy / T);
+      if (map.isSolid(tx, ty)) {
+        if (!G.level.breakTile(tx, ty, true)) { this.remove = true; return; }
+      }
+      G.level.enemies().forEach(function (e) {
+        if (self.remove || self.hit.indexOf(e) >= 0 || !self.overlaps(e)) return;
+        self.hit.push(e);
+        if (e.hitBy('destroyer', self)) G.audio.sfx('hit');
+        if (e.isBoss) self.remove = true;
+      });
+    }
+    draw(ctx, cam) {
+      var frame = G.sprites.frameAt('shot.megaflower', this.age, 16);
+      if (this.drawSprite(ctx, cam, 'shot.megaflower', { frame: frame })) return;
+      var x = Math.round(this.cx) - cam.ox, y = Math.round(this.cy) - cam.oy;
+      ctx.fillStyle = '#ff48b8'; ctx.fillRect(x - 5, y - 5, 10, 10);
+      ctx.fillStyle = '#ffe840'; ctx.fillRect(x - 2, y - 2, 4, 4);
+    }
+  }
+
+  class IceShot extends Shot {
+    constructor(props) {
+      super(props);
+      this.w = 8; this.h = 8;
+      this.vx = 175 * this.dir;
+      this.vy = 10;
+      this.gravity = 880;
+      this.solid = true;
+      this.life = 3.0;
+      this.bounces = 0;
+    }
+    pop() {
+      this.remove = true;
+      if (G.clones && G.clones.poof) G.clones.poof({ x: this.x - 2, y: this.y - 2, w: 12, h: 12 });
+    }
+    update(dt) {
+      this.life -= dt;
+      var cam = G.level.camera;
+      if (this.life <= 0 || this.x < cam.x - 40 || this.x > cam.x + G.W + 40 || this.y > G.level.map.pxH + 32) {
+        this.remove = true; return;
+      }
+      this.vx = 175 * this.dir;
+      this.applyGravity(dt);
+      this.moveAndCollide(dt);
+      if (this.hitWall) { G.audio.sfx('bump'); this.pop(); return; }
+      if (this.onGround) {
+        this.vy = -210; this.bounces += 1;
+        if (this.bounces > 6) { this.pop(); return; }
+      }
+      var self = this;
+      G.level.enemies().forEach(function (e) {
+        if (self.remove || !self.overlaps(e)) return;
+        if (e.hitBy('cloud', self)) {
+          G.audio.sfx('shieldpop');
+          self.pop();
+        }
+      });
+    }
+    draw(ctx, cam) {
+      var frame = G.sprites.frameAt('shot.iceflower', this.age, 14);
+      if (this.drawSprite(ctx, cam, 'shot.iceflower', { frame: frame })) return;
+      var x = Math.round(this.cx) - cam.ox, y = Math.round(this.cy) - cam.oy;
+      ctx.fillStyle = '#40d8ff'; ctx.fillRect(x - 4, y - 4, 8, 8);
+      ctx.fillStyle = '#fff'; ctx.fillRect(x - 2, y - 2, 4, 4);
+    }
+  }
+
   G.entities.register('cloudshot', CloudShot);
   G.entities.register('destroyershot', DestroyerShot);
   G.entities.register('lasershot', LaserShot);
   G.entities.register('fireshot', FireShot);
+  G.entities.register('megaflowershot', MegaShot);
+  G.entities.register('iceflowershot', IceShot);
 
   G.shots = {
     fire: function (kind, body) {
+      if (kind === 'megaflower') {
+        var mineM = G.level.entities.filter(function (e) { return e.type === 'megaflowershot' && e.owner === body && !e.remove; });
+        if (mineM.length >= 6) return false;
+        var mdir = body.facing || 1;
+        var sx = mdir > 0 ? body.x + body.w : body.x - 12;
+        var sy = body.y + body.h / 2 - 6;
+        [-75, 0, 75].forEach(function (vy) {
+          G.level.spawn('megaflowershot', { x: sx, y: sy, dir: mdir, vy: vy, owner: body });
+        });
+        if (!body.isClone) G.audio.sfx('confetti');
+        return true;
+      }
       var type = kind + 'shot';
       var mine = G.level.entities.filter(function (e) { return e.type === type && e.owner === body && !e.remove; });
       if (mine.length >= MAX_SHOTS_PER_BODY) return false;
       var dir = body.facing || 1;
-      var w = kind === 'laser' ? 16 : kind === 'fire' ? 8 : 12;
-      var yOff = kind === 'laser' ? body.h / 2 - 3 : kind === 'fire' ? body.h / 2 - 4 : body.h / 2 - 5;
+      var w = kind === 'laser' ? 16 : (kind === 'fire' || kind === 'iceflower') ? 8 : 12;
+      var yOff = kind === 'laser' ? body.h / 2 - 3 : (kind === 'fire' || kind === 'iceflower') ? body.h / 2 - 4 : body.h / 2 - 5;
       var shot = G.level.spawn(type, {
         x: dir > 0 ? body.x + body.w : body.x - w,
         y: body.y + yOff,
         dir: dir, owner: body
       });
-      if (shot && !body.isClone) G.audio.sfx(kind);
+      if (shot && !body.isClone) G.audio.sfx(kind === 'iceflower' ? 'shieldpop' : kind);
       return !!shot;
     }
   };

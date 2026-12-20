@@ -132,6 +132,68 @@
     'krrrooorrooorrrk',
     'kkkkkkkkkkkkkkkk'
   ]);
+  mush('mush.speedmush', pal({ y: '#ffe830', o: '#ff9810', w: '#fcfcfc' }), [
+    '.....kkkkkk.....',
+    '...kkyyyyyykk...',
+    '..kyyywyyyyyyk..',
+    '.kyyywwyyyyyyyk.',
+    '.kyywwwwyyyyyyk.',
+    'kooyyywwyyyyyook',
+    'kooooowwooooookk'.slice(0, 16),
+    'kkkkkkkkkkkkkkkk'
+  ]);
+  mush('mush.magnetmush', pal({ r: '#ff2848', b: '#2878ff', s: '#d8e0f0' }), [
+    '.....kkkkkk.....',
+    '...kkrrssbbkk...',
+    '..krrssbbbbbkk..'.slice(0, 16),
+    '.krrssbbbbbbbbk.',
+    '.krrssbbbbbbbbk.',
+    'krrrrsssssbbbbbk',
+    'krrrrsssssbbbbbk',
+    'kkkkkkkkkkkkkkkk'
+  ]);
+  mush('mush.starmush', pal({ r: '#ff3878', y: '#ffe840', c: '#40f0ff', g: '#40ff80' }), [
+    '.....kkkkkk.....',
+    '...kkyyggyykk...',
+    '..krrccyyccrrk..',
+    '.kggyyywwyyyggk.',
+    '.kccyywwwwyycck.',
+    'krryyccggccyyrrk',
+    'kggccrryyrrccggk',
+    'kkkkkkkkkkkkkkkk'
+  ]);
+
+  // ---------- flowers (stationary bobbing power-ups!) ----------
+  G.sprites.defineCanvas('mush.megaflower', 16, 16, function (ctx, f) {
+    // Green stem + leaves
+    rect(ctx, '#000', 6, 9, 4, 7);
+    rect(ctx, '#38c840', 7, 10, 2, 6);
+    rect(ctx, '#000', 2, 11, 5, 4); rect(ctx, '#40f058', 3, 12, 3, 2);
+    rect(ctx, '#000', 9, 11, 5, 4); rect(ctx, '#40f058', 10, 12, 3, 2);
+    // Big sparkling rainbow flower petals
+    var pCols = f ? ['#ff3888', '#ffe840', '#40f0ff', '#a858ff'] : ['#ffe840', '#40f0ff', '#a858ff', '#ff3888'];
+    disc(ctx, '#000', 8, 6, 6.2);
+    disc(ctx, pCols[0], 4.5, 4, 2.8);
+    disc(ctx, pCols[1], 11.5, 4, 2.8);
+    disc(ctx, pCols[2], 4.5, 8.5, 2.8);
+    disc(ctx, pCols[3], 11.5, 8.5, 2.8);
+    disc(ctx, '#ff9820', 8, 6, 3.2);
+    disc(ctx, '#ffe840', 8, 6, 2.2);
+    rect(ctx, '#fcfcfc', 7, 5, 2, 2);
+  }, 2);
+
+  G.sprites.defineCanvas('mush.iceflower', 16, 16, function (ctx, f) {
+    rect(ctx, '#000', 6, 9, 4, 7);
+    rect(ctx, '#3098d8', 7, 10, 2, 6);
+    rect(ctx, '#000', 2, 11, 5, 4); rect(ctx, '#80f8ff', 3, 12, 3, 2);
+    rect(ctx, '#000', 9, 11, 5, 4); rect(ctx, '#80f8ff', 10, 12, 3, 2);
+    disc(ctx, '#000', 8, 6, 6.0);
+    var c1 = f ? '#fcfcfc' : '#80f8ff', c2 = f ? '#40d8ff' : '#fcfcfc';
+    disc(ctx, c1, 8, 2.8, 2.4); disc(ctx, c1, 8, 9.2, 2.4);
+    disc(ctx, c2, 4.4, 6, 2.4); disc(ctx, c2, 11.6, 6, 2.4);
+    disc(ctx, '#1870c8', 8, 6, 2.6);
+    rect(ctx, '#fcfcfc', 7, 5, 2, 2);
+  }, 2);
 
   // ---------- shots ----------
   G.sprites.defineCanvas('shot.cloud', 12, 10, function (ctx, f) {
@@ -164,6 +226,20 @@
     disc(ctx, '#ff8818', f ? 4.4 : 3.6, f ? 3.6 : 4.4, 2.2);
     disc(ctx, '#ffe840', f ? 3.4 : 4.6, f ? 4.4 : 3.4, 1.4);
     rect(ctx, '#fcfcfc', f ? 3 : 4, 3, 1, 1);
+  }, 2);
+
+  G.sprites.defineCanvas('shot.megaflower', 12, 12, function (ctx, f) {
+    disc(ctx, '#000', 6, 6, 5.5);
+    disc(ctx, f ? '#ff3898' : '#40f0ff', 6, 6, 4.4);
+    disc(ctx, f ? '#ffe840' : '#ff3898', 6, 6, 2.8);
+    rect(ctx, '#fcfcfc', 5, 5, 2, 2);
+  }, 2);
+
+  G.sprites.defineCanvas('shot.iceflower', 8, 8, function (ctx, f) {
+    disc(ctx, '#000', 4, 4, 4);
+    disc(ctx, '#2898e8', 4, 4, 3.2);
+    disc(ctx, f ? '#80f8ff' : '#fcfcfc', 4, 4, 2.1);
+    rect(ctx, '#fcfcfc', f ? 3 : 4, 2, 1, 1);
   }, 2);
 
   // ---------- effects ----------

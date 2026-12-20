@@ -21,10 +21,10 @@
   fill(0, W - 1, 13, 14, '#');
 
   // Opening beach & Fire Power showcase right near start!
-  set(8, 9, '9');
+  set(8, 9, 'F');
   set(11, 9, '6');
   fill(14, 18, 9, 9, 'B');
-  set(16, 9, '?');
+  set(16, 9, 'I');
 
   // First pier gap
   waterPool(24, 30);
@@ -32,7 +32,7 @@
 
   // Elevated driftwood piers & bonus blocks
   fill(36, 44, 10, 10, 'T');
-  set(40, 6, '9');
+  set(40, 6, 'V');
   fill(48, 54, 9, 9, 'B');
   set(51, 9, '8');
 
@@ -43,7 +43,7 @@
 
   // Sandy mid-island & checkpoint
   fill(78, 86, 10, 10, 'B');
-  set(82, 10, '1');
+  set(82, 10, 'M');
   set(84, 6, '5');
 
   // Second ocean crossing with swaying jellyfish
@@ -53,7 +53,7 @@
 
   // Reef bricks & power-ups
   fill(116, 124, 9, 9, 'B');
-  set(120, 9, '9');
+  set(120, 9, 'R');
   waterPool(130, 138);
   fill(131, 137, 10, 10, '=');
 

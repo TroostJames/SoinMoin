@@ -22,16 +22,16 @@
   fill(0, W - 1, 13, 14, '#');
 
   // Section 1
-  set(10, 9, '1');
+  set(10, 9, 'F');
   fill(14, 18, 9, 9, 'B');
-  set(16, 9, '7');
+  set(16, 9, 'I');
   fill(22, 23, 2, 7, '#');
   lavaPool(26, 31);
   fill(27, 30, 10, 10, 'T');
 
   // Two-tier cavern walk
   fill(36, 44, 9, 9, 'T');
-  set(40, 6, '2');
+  set(40, 6, 'V');
   lavaPool(48, 54);
   fill(49, 53, 11, 11, '=');
   fill(58, 59, 2, 8, '#');
@@ -44,7 +44,7 @@
   fill(75, 79, 10, 10, 'T');
 
   // Mid-cave checkpoint
-  set(88, 9, '1');
+  set(88, 9, 'M');
 
   // Hanging pillar & magma gauntlet
   fill(96, 97, 2, 8, '#');
@@ -56,7 +56,7 @@
   fill(125, 129, 10, 10, 'T');
   fill(134, 135, 2, 7, '#');
   fill(140, 146, 9, 9, 'B');
-  set(143, 9, '5');
+  set(143, 9, 'R');
   set(145, 9, '8');
 
   // Lava pit before exit
