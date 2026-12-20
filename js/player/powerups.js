@@ -54,16 +54,19 @@
       if (player.shotReadyAt > now) return;
       player.shotReadyAt = now + 0.55;
       G.audio.sfx('bumper');
-      if (G.clones && G.clones.poof) G.clones.poof({ x: player.x - 10, y: player.y - 10, w: player.w + 20, h: player.h + 20 });
-      G.level.entities.forEach(function (e) {
-        if (e.remove) return;
-        var dx = e.cx - player.cx, dy = e.cy - player.cy;
-        var d = Math.sqrt(dx * dx + dy * dy);
-        if ((e.type === 'mushroom' || e.type === 'coin') && d < 160) {
-          e.x = player.x; e.y = player.y;
-        } else if (e.isEnemy && e.alive && d < 88) {
-          if (e.hitBy) e.hitBy('destroyer', player);
-        }
+      var bodies = player.bodies ? player.bodies() : [player];
+      bodies.forEach(function (b) {
+        if (G.clones && G.clones.poof) G.clones.poof({ x: b.x - 10, y: b.y - 10, w: b.w + 20, h: b.h + 20 });
+        G.level.entities.forEach(function (e) {
+          if (e.remove) return;
+          var dx = e.cx - b.cx, dy = e.cy - b.cy;
+          var d = Math.sqrt(dx * dx + dy * dy);
+          if ((e.type === 'mushroom' || e.type === 'coin') && d < 160) {
+            e.x = b.x; e.y = b.y;
+          } else if (e.isEnemy && e.alive && d < 88) {
+            if (e.hitBy) e.hitBy('destroyer', b);
+          }
+        });
       });
       if (G.level) G.level.spawn('popup', { x: player.cx, y: player.y - 6, text: 'PULSE!', color: '#40f0ff', altColor: '#ff4888', life: 0.5 });
     }

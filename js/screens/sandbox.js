@@ -533,21 +533,25 @@
 
       heroShoot: function () {
         var p = s.p, wp = WEAPONS[s.wpnIdx];
-        var cx = p.x + p.w / 2, cy = p.y + p.h / 2;
-        if (wp === 'megaflower') {
-          sfx('confetti');
-          [-55, 0, 55].forEach(function (vy) {
-            s.shots.push({ kind: 'mega', x: cx, y: cy, vx: p.dir * 200, vy: vy, life: 2.2 });
-          });
-        } else if (wp === 'laser') {
-          sfx('laser');
-          s.shots.push({ kind: 'laser', x: cx, y: cy, vx: p.dir * 280, vy: 0, life: 1.5 });
-        } else if (wp === 'iceflower') {
-          sfx('fire');
-          s.shots.push({ kind: 'ice', x: cx, y: cy, vx: p.dir * 160, vy: -40, life: 2.8, bounce: true });
-        } else {
-          sfx('fire');
-          s.shots.push({ kind: 'fire', x: cx, y: cy, vx: p.dir * 175, vy: -50, life: 2.6, bounce: true });
+        var shooters = [p].concat(s.clones);
+        if (wp === 'megaflower') sfx('confetti');
+        else if (wp === 'laser') sfx('laser');
+        else sfx('fire');
+        for (var si = 0; si < shooters.length; si++) {
+          var b = shooters[si];
+          var cx = b.x + (b.w || p.w) / 2, cy = b.y + (b.h || p.h) / 2;
+          var dir = b.dir || p.dir || 1;
+          if (wp === 'megaflower') {
+            [-55, 0, 55].forEach(function (vy) {
+              s.shots.push({ kind: 'mega', x: cx, y: cy, vx: dir * 200, vy: vy, life: 2.2 });
+            });
+          } else if (wp === 'laser') {
+            s.shots.push({ kind: 'laser', x: cx, y: cy, vx: dir * 280, vy: 0, life: 1.5 });
+          } else if (wp === 'iceflower') {
+            s.shots.push({ kind: 'ice', x: cx, y: cy, vx: dir * 160, vy: -40, life: 2.8, bounce: true });
+          } else {
+            s.shots.push({ kind: 'fire', x: cx, y: cy, vx: dir * 175, vy: -50, life: 2.6, bounce: true });
+          }
         }
       },
 
@@ -1004,14 +1008,21 @@
       s.burst(rnd(16, W - 16), rnd(44, 140), 4, RAINBOW, 75, 45);
     }
 
-    // Clones mimic player fun!
+    // Clones match the hero's exact movement, jump height, size, and gravity!
     for (var ci = 0; ci < s.clones.length; ci++) {
       var cl = s.clones[ci];
       cl.age += dt;
-      cl.w = 12; cl.h = 15;
-      if (ax !== 0) { cl.vx = ax * 105; cl.dir = ax; } else cl.vx *= 0.78;
-      if (G.input.pressed('jump')) cl.vy = -230 - (ci % 3) * 14;
-      s.moveBody(cl, dt, grav, 0.3);
+      cl.w = p.w; cl.h = p.h;
+      if (ax !== 0) { cl.vx = ax * spd; cl.dir = ax; } else cl.vx *= 0.72;
+      if (grav === 0 || grav < 0) {
+        if (G.input.down('up')) cl.vy = grav < 0 ? -135 : -115;
+        else if (G.input.down('down')) cl.vy = grav < 0 ? 135 : 115;
+        else if (grav === 0) cl.vy *= 0.85;
+      }
+      if (G.input.pressed('jump')) {
+        cl.vy = grav < 0 ? 210 : -245;
+      }
+      s.moveBody(cl, dt, grav, 0);
     }
 
     // Vortex swirls

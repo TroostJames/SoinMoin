@@ -59,12 +59,15 @@
 
       var p = g.power ? G.powerups.get(g.power) : null;
       var rx = G.W - 6;
+      var cloneCnt = Math.max(0, Math.min(3, g.cloneCount || 0));
+      var isClonePow = g.power === 'double' || g.power === 'triple' || g.power === 'quadruple';
       if (g.power) {
         if (!G.sprites.draw(ctx, 'mush.' + g.power, rx - 16, 1)) {
           ctx.fillStyle = '#fff'; ctx.fillRect(rx - 12, 5, 8, 8);
         }
         rx -= 19;
         var pLabel = p && p.name ? p.name : g.power.toUpperCase();
+        if (cloneCnt > 0 && !isClonePow) pLabel += ' x' + (cloneCnt + 1);
         G.text(ctx, pLabel, rx, 5, '#fff', { align: 'right', shadow: '#000' });
       } else if (g.big) {
         G.text(ctx, 'BIG', rx, 5, '#fff', { align: 'right', shadow: '#000' });
@@ -84,7 +87,8 @@
         for (var i = 0; i < inv.length; i++) {
           var kind = inv[i];
           var sx = startX + i * pitch;
-          var active = (g.power === kind);
+          var cloneActive = (cloneCnt === 1 && kind === 'double') || (cloneCnt === 2 && kind === 'triple') || (cloneCnt === 3 && kind === 'quadruple');
+          var active = (g.power === kind) || cloneActive;
           var sy = active ? barY - 1 : barY;
           this._slots.push({ kind: kind, x: sx, y: sy, w: slotW, h: slotH });
 

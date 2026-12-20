@@ -34,6 +34,32 @@
   var HURT_FLICKER = 2;                   // seconds of invulnerability after a hit
   var CORNER_FORGIVE = 5;                 // px: slide around a block corner when jumping
 
+  // Tiny rising bubble particle emitted while swimming in underwater levels.
+  class SwimBubble extends G.Entity {
+    constructor(props) {
+      super(props);
+      this.solid = false; this.gravity = 0; this.z = 11; this.alwaysActive = true;
+      this.w = 4; this.h = 4;
+      this.life = 0.65 + Math.random() * 0.4;
+      this.vy = -26 - Math.random() * 20;
+      this.drift = Math.random() * Math.PI * 2;
+    }
+    update(dt) {
+      this.y += this.vy * dt;
+      this.x += Math.sin(this.age * 7 + this.drift) * 14 * dt;
+      if (this.age >= this.life) this.remove = true;
+    }
+    draw(ctx, cam) {
+      var x = Math.round(this.x) - cam.ox, y = Math.round(this.y) - cam.oy;
+      ctx.strokeStyle = 'rgba(180,248,255,0.85)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(x + 2, y + 2, 2, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#fcfcfc';
+      ctx.fillRect(x + 1, y + 1, 1, 1);
+    }
+  }
+  G.entities.register('swimbubble', SwimBubble);
+
   // Is any solid tile inside this pixel rectangle?
   function rectSolid(x, y, w, h) {
     var map = G.level && G.level.map; if (!map) return false;
@@ -41,6 +67,10 @@
       for (var tx = Math.floor(x / T); tx <= Math.floor((x + w - 0.01) / T); tx++)
         if (map.isSolid(tx, ty)) return true;
     return false;
+  }
+
+  function isUnderwater() {
+    return !!(G.level && G.level.theme === 'underwater');
   }
 
   // =====================================================================
@@ -62,6 +92,7 @@
       this.jetCool = 0;
       this.jetFx = 0;
       this.starTimer = 0;
+      this.bubbleTimer = 0;
       this.w = 12; this.h = 15;
       this.syncSize();
     }
@@ -80,6 +111,15 @@
         }
       }
       this.x = nx; this.y = ny; this.w = w; this.h = h;
+    }
+
+    applyGravity(dt) {
+      if (isUnderwater()) {
+        var maxSink = I.down('down') ? 145 : 92;
+        this.vy = Math.min(this.vy + 195 * dt, maxSink);
+        return;
+      }
+      super.applyGravity(dt);
     }
 
     // One step of movement + sword + contact with enemies.
@@ -110,6 +150,51 @@
       var fast = G.game.power === 'speedmush' || this.starTimer > 0;
       var spdMul = fast ? 1.38 : 1;
       var jmpMul = G.game.power === 'speedmush' ? 1.1 : 1;
+      var underwater = isUnderwater();
+
+      if (underwater) {
+        // Dreamy, buoyant Mario-style swimming physics with water drag & unlimited swim kicks!
+        var swimTop = (this.onGround ? 66 : 86) * spdMul;
+        var swimAccel = this.onGround ? 300 : 240;
+        var swimDrag = this.onGround ? 260 : 120;
+        if (dir) {
+          this.vx = G.util.approach(this.vx, dir * swimTop, swimAccel * dt);
+          this.facing = dir;
+        } else {
+          this.vx = G.util.approach(this.vx, 0, swimDrag * dt);
+        }
+        if (this.onGround) { this.airJumps = 1; this.jetFuel = 2; }
+
+        var upHeld = !G.level.lockInput && I.down('up');
+        var downHeld = !G.level.lockInput && I.down('down');
+
+        if (cmd.jumpPressed) {
+          var kick = upHeld ? -168 : downHeld ? -112 : -144;
+          this.vy = kick * (fast ? 1.08 : 1);
+          this.jumping = false;
+          this.onGround = false;
+          if (!this.isClone) G.audio.sfx('jump');
+          if (G.level) G.level.spawn('swimbubble', { x: this.cx - 2, y: this.y + 4 });
+        } else if (upHeld) {
+          this.vy = G.util.approach(this.vy, -95, 290 * dt);
+        } else if (downHeld) {
+          this.vy = G.util.approach(this.vy, 138, 250 * dt);
+        }
+
+        // Gentle vertical water drag so you glide smoothly rather than dropping fast.
+        if (this.vy < -185) this.vy = G.util.approach(this.vy, -185, 420 * dt);
+        if (this.y < 10) { this.y = 10; if (this.vy < 0) this.vy = 0; }
+
+        // Ambient rising bubbles while swimming around!
+        this.bubbleTimer -= dt;
+        var moving = Math.abs(this.vx) > 20 || Math.abs(this.vy) > 20;
+        if (this.bubbleTimer <= 0 && G.level) {
+          this.bubbleTimer = moving ? 0.34 + Math.random() * 0.25 : 0.85 + Math.random() * 0.45;
+          G.level.spawn('swimbubble', { x: this.cx + this.facing * 2 - 2, y: this.y + 2 });
+        }
+        return;
+      }
+
       if (dir) {
         this.runTime = (Math.sign(this.vx) === dir || this.vx === 0) ? this.runTime + dt : 0;
         var top = (this.runTime > RUN_AFTER ? RUN_SPEED : WALK_SPEED) * spdMul;
@@ -136,12 +221,6 @@
       }
       if (this.jumping && !cmd.jumpHeld && this.vy < -120) { this.vy *= JUMP_CUT; this.jumping = false; }
       if (this.vy >= 0) this.jumping = false;
-
-      // Gentle UP/DOWN swim arrows in underwater levels.
-      if (G.level && G.level.theme === 'underwater' && !G.level.lockInput) {
-        if (I.down('up')) this.vy = Math.max(this.vy - 340 * dt, -115);
-        else if (I.down('down')) this.vy = Math.min(this.vy + 220 * dt, 155);
-      }
     }
 
     // Active jetpack boost (called by Jump in mid-air OR by the Power button Z / POWER!)
@@ -342,16 +421,30 @@
 
       if (!this.clonesSynced) { this.clonesSynced = true; this.syncClones(true); }
 
-      // Z = use power-up (cloud / destroyer shoot; double / triple are passive)
-      if (!locked && I.pressed('power') && G.game.power) {
-        var def = G.powerups.get(G.game.power);
-        if (def && def.onUse) G.util.safe('power ' + G.game.power, def.onUse, def, [this]);
+      // Z = use power-up from ALL bodies (player + clones). If a clone power is selected, fire owned weapon fallback!
+      if (!locked && I.pressed('power')) {
+        var useKind = G.game.power;
+        var def = useKind ? G.powerups.get(useKind) : null;
+        if ((!def || !def.onUse) && Array.isArray(G.game.inventory)) {
+          for (var pi = G.game.inventory.length - 1; pi >= 0; pi--) {
+            var candDef = G.powerups.get(G.game.inventory[pi]);
+            if (candDef && candDef.onUse) { useKind = G.game.inventory[pi]; def = candDef; break; }
+          }
+        }
+        if (def && def.onUse) G.util.safe('power ' + useKind, def.onUse, def, [this]);
       }
 
+      var prevRunTime = this.runTime;
       this.step(dt, cmd);
       var list = this.clones.slice();
       for (var i = 0; i < list.length; i++) {
-        if (!list[i].removed && !this.dead) list[i].stepClone(dt, cmd);
+        var cl = list[i];
+        if (!cl.removed && !this.dead) {
+          cl.gravity = this.gravity;
+          cl.runTime = prevRunTime;
+          if (this.starTimer > 0 && cl.starTimer < this.starTimer) cl.starTimer = this.starTimer;
+          cl.stepClone(dt, cmd);
+        }
       }
     }
 
@@ -378,11 +471,11 @@
       if (this.clones.length > 0) {            // with clones, the hit body just vanishes
         this.loseBody(body);
       } else if (G.game.big || G.game.power) {
-        G.game.big = false; G.game.power = null;
+        G.game.big = false; G.game.power = null; G.game.cloneCount = 0;
         this.syncSize();
         this.invuln = HURT_FLICKER;
         G.audio.sfx('hurt');
-        G.events.emit('powerChanged', { power: null, big: false });
+        G.events.emit('powerChanged', { power: null, big: false, cloneCount: 0 });
         G.events.emit('playerHurt', { source: source });
       } else {
         this.die();
@@ -412,8 +505,11 @@
       // Everyone gets a moment of safety so one enemy can't eat all the clones at once.
       this.bodies().forEach(function (b) { b.invuln = 1; });
       this.clonesNow = this.clones.length;
-      G.game.power = this.clones.length === 0 ? null : this.clones.length === 1 ? 'double' : this.clones.length === 2 ? 'triple' : 'quadruple';
-      G.events.emit('powerChanged', { power: G.game.power, big: G.game.big });
+      G.game.cloneCount = this.clones.length;
+      if (G.game.power === 'double' || G.game.power === 'triple' || G.game.power === 'quadruple') {
+        G.game.power = this.clones.length === 0 ? null : this.clones.length === 1 ? 'double' : this.clones.length === 2 ? 'triple' : 'quadruple';
+      }
+      G.events.emit('powerChanged', { power: G.game.power, big: G.game.big, cloneCount: G.game.cloneCount });
       G.events.emit('playerHurt', { clone: true });
     }
 
@@ -423,6 +519,7 @@
       this.vx = 0; this.vy = -330;
       this.clones.forEach(function (c) { c.removed = true; c.remove = true; });
       this.clones = [];
+      G.game.cloneCount = 0;
       G.level.playerDied();
     }
 
@@ -453,11 +550,24 @@
         G.events.emit('powerChanged', { power: G.game.power, big: G.game.big, shield: G.game.shield });
         return;
       }
-      if (kind === 'grow') G.game.big = true;
-      else if (kind === 'megaflower') { G.game.big = true; G.game.power = kind; }
-      else G.game.power = kind;
+      var isClonePower = (kind === 'double' || kind === 'triple' || kind === 'quadruple');
+      if (kind === 'grow') {
+        G.game.big = true;
+      } else if (isClonePower) {
+        var want = kind === 'double' ? 1 : kind === 'triple' ? 2 : 3;
+        G.game.cloneCount = Math.max(G.game.cloneCount || 0, want);
+        if (!G.game.power || G.game.power === 'double' || G.game.power === 'triple' || G.game.power === 'quadruple') {
+          G.game.power = kind;
+        }
+      } else if (kind === 'megaflower') {
+        G.game.big = true; G.game.power = kind;
+      } else {
+        G.game.power = kind;
+      }
       if (G.game.addToInventory) G.game.addToInventory(kind);
-      if (kind === 'jet') { this.airJumps = 1; this.jetFuel = 2; }
+      if (kind === 'jet') {
+        this.bodies().forEach(function (b) { b.airJumps = 1; b.jetFuel = 2; });
+      }
       this.syncSize();
       var def = G.powerups.get(kind);
       if (def && def.onCollect) G.util.safe('collect ' + kind, def.onCollect, def, [this]);
@@ -471,15 +581,17 @@
         iceflower: ['#80f8ff', 'ICE FLOWER!'],
         speedmush: ['#ffe830', 'SPEED UP!'],
         magnetmush: ['#ff4888', 'MAGNET!'],
+        double: ['#40ff90', 'DOUBLE x2!'],
+        triple: ['#60a0ff', 'TRIPLE x3!'],
         quadruple: ['#c868ff', 'QUAD x4!']
       };
       if (G.level && labels[kind]) {
         G.level.spawn('popup', { x: this.cx, y: this.y - 4, text: labels[kind][1], color: labels[kind][0], altColor: '#fcfcfc' });
       }
-      G.events.emit('powerChanged', { power: G.game.power, big: G.game.big });
+      G.events.emit('powerChanged', { power: G.game.power, big: G.game.big, cloneCount: G.game.cloneCount });
     }
 
-    // Make the number of clones match G.game.power (double = 1, triple = 2, else 0).
+    // Make the number of clones match G.game.cloneCount (double = 1, triple = 2, quadruple = 3).
     syncClones(quiet) {
       if (G.clones) G.clones.sync(this, quiet);
     }

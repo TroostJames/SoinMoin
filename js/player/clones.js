@@ -58,7 +58,7 @@
     },
 
     sync: function (player, quiet) {
-      var want = G.game.power === 'double' ? 1 : G.game.power === 'triple' ? 2 : G.game.power === 'quadruple' ? 3 : 0;
+      var want = Math.max(0, Math.min(3, G.game.cloneCount != null ? G.game.cloneCount : (G.game.power === 'double' ? 1 : G.game.power === 'triple' ? 2 : G.game.power === 'quadruple' ? 3 : 0)));
       var list = player.clones;
       while (list.length > want) {
         var gone = list.pop();
@@ -77,6 +77,13 @@
         }
         if (!placed) { c.x = player.x; c.y = player.y; }
         c.vx = player.vx; c.vy = player.vy; c.facing = player.facing;
+        c.gravity = player.gravity;
+        c.runTime = player.runTime || 0;
+        c.coyote = player.coyote || 0;
+        c.jumping = !!player.jumping;
+        c.starTimer = player.starTimer || 0;
+        c.jetFuel = player.jetFuel || 0;
+        c.airJumps = player.airJumps || 0;
         c.invuln = 0.5;
         list.push(c);
         G.clones.poof(c);

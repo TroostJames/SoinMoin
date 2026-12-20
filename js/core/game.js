@@ -28,6 +28,8 @@
     'laser', 'jet', 'fire', 'megaflower', 'iceflower', 'speedmush', 'magnetmush'
   ];
 
+  var CLONE_POWERS = { double: 1, triple: 2, quadruple: 3 };
+
   var game = G.game = {
     hero: G.params.hero === 'moin' ? 'moin' : 'soin',
     lives: G.CONFIG.START_LIVES,
@@ -35,6 +37,7 @@
     big: false,
     shield: false,
     power: null,
+    cloneCount: 0,
     inventory: [],
     unlocked: 1,
     beaten: {},
@@ -56,6 +59,7 @@
           big: !!game.big,
           shield: !!game.shield,
           power: game.power || null,
+          cloneCount: Math.max(0, Math.min(3, Number(game.cloneCount) || 0)),
           inventory: Array.isArray(game.inventory) ? game.inventory.slice() : [],
           unlocked: game.unlocked,
           beaten: game.beaten || {},
@@ -89,6 +93,9 @@
       game.big = !!s.big;
       game.shield = !!s.shield;
       game.power = s.power || null;
+      game.cloneCount = typeof s.cloneCount === 'number'
+        ? Math.max(0, Math.min(3, s.cloneCount))
+        : (CLONE_POWERS[game.power] || 0);
       game.inventory = Array.isArray(s.inventory)
         ? s.inventory.filter(function (k, i, arr) { return SELECTABLE_POWERS.indexOf(k) >= 0 && arr.indexOf(k) === i; })
         : [];
@@ -115,6 +122,7 @@
       game.big = false;
       game.shield = false;
       game.power = null;
+      game.cloneCount = 0;
       game.inventory = [];
       game.beaten = {};
       game.levelId = null;
@@ -164,6 +172,7 @@
       game.big = false;
       game.shield = false;
       game.power = null;
+      game.cloneCount = 0;
       if (game.lives <= 0) {
         game.clearSession();
         G.events.emit('gameOver');
@@ -253,10 +262,31 @@
     selectPower: function (kind) {
       if (!Array.isArray(game.inventory)) game.inventory = [];
       if (kind !== null && game.inventory.indexOf(kind) < 0) return false;
+      var p = G.level && G.level.player;
+      if (kind && CLONE_POWERS[kind]) {
+        var want = CLONE_POWERS[kind];
+        var changed = game.cloneCount !== want;
+        game.cloneCount = want;
+        if (!game.power || CLONE_POWERS[game.power]) {
+          if (game.power !== kind) changed = true;
+          game.power = kind;
+        }
+        if (!changed) return false;
+        if (p && !p.dead && p.syncClones) {
+          p.syncClones(false);
+          if (G.level) {
+            var clbl = kind === 'quadruple' ? 'QUAD x4!' : kind === 'triple' ? 'TRIPLE x3!' : 'DOUBLE x2!';
+            G.level.spawn('popup', { x: p.cx, y: p.y - 6, text: clbl, color: '#ffe840', altColor: '#fcfcfc', life: 0.55 });
+          }
+        }
+        G.audio.sfx('select');
+        G.events.emit('powerChanged', { power: game.power, big: game.big, shield: game.shield, cloneCount: game.cloneCount });
+        game.saveSession();
+        return true;
+      }
       if (game.power === kind) return false;
       game.power = kind;
       if (kind === 'megaflower') game.big = true;
-      var p = G.level && G.level.player;
       if (p && !p.dead) {
         if (kind === 'jet') { p.airJumps = 1; p.jetFuel = 2; }
         if (p.syncSize) p.syncSize();
@@ -268,7 +298,7 @@
         }
       }
       G.audio.sfx('select');
-      G.events.emit('powerChanged', { power: game.power, big: game.big, shield: game.shield });
+      G.events.emit('powerChanged', { power: game.power, big: game.big, shield: game.shield, cloneCount: game.cloneCount });
       game.saveSession();
       return true;
     },
