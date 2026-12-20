@@ -246,7 +246,11 @@
     update(dt) {
       if (this.used) return;
       var p = G.level && G.level.player;
-      if (p && !p.dead && this.overlaps(p)) this.trigger();
+      if (!p || p.dead) return;
+      var bodies = p.bodies ? p.bodies() : [p];
+      for (var i = 0; i < bodies.length; i++) {
+        if (this.overlaps(bodies[i])) { this.trigger(); return; }
+      }
     }
 
     // Drop the bridge tile by tile, starting next to the axe.

@@ -1109,29 +1109,41 @@
         mob.x = mv.x; mob.y = mv.y; mob.vx = mv.vx; mob.vy = mv.vy;
         mob.dir = mob.vx >= 0 ? 1 : -1;
 
-        // Hero stomp or god-mode smash!
-        if (overlap(p.x, p.y, p.w, p.h, mob.x, mob.y, mob.def.w, mob.def.h)) {
-          if (s.god || p.starT > 0 || (p.vy > 20 && p.y + p.h < mob.y + mob.def.h * 0.65)) {
-            mob.hp -= (s.god || p.starT > 0) ? 5 : 2;
-            mob.flash = 0.25;
-            p.vy = -210;
-            sfx('stomp');
-            s.burst(mob.x + mob.def.w / 2, mob.y + mob.def.h / 2, 8, [mob.def.col, '#ffe840'], 90, 150);
-            if (mob.hp <= 0) { s.spawnItem('coin', mob.x + mob.def.w / 2, mob.y); s.mobs.splice(k, 1); }
+        // Hero or clone stomp / god-mode smash!
+        var bodiesM = [p].concat(s.clones);
+        for (var bm = 0; bm < bodiesM.length; bm++) {
+          var mbBody = bodiesM[bm];
+          var mw = mbBody.w || p.w, mh = mbBody.h || p.h;
+          if (overlap(mbBody.x, mbBody.y, mw, mh, mob.x, mob.y, mob.def.w, mob.def.h)) {
+            if (s.god || p.starT > 0 || (mbBody.vy > 20 && mbBody.y + mh < mob.y + mob.def.h * 0.65)) {
+              mob.hp -= (s.god || p.starT > 0) ? 5 : 2;
+              mob.flash = 0.25;
+              mbBody.vy = -210;
+              sfx('stomp');
+              s.burst(mob.x + mob.def.w / 2, mob.y + mob.def.h / 2, 8, [mob.def.col, '#ffe840'], 90, 150);
+              if (mob.hp <= 0) { s.spawnItem('coin', mob.x + mob.def.w / 2, mob.y); s.mobs.splice(k, 1); }
+              break;
+            }
           }
         }
       }
     }
 
-    // Items & coins
+    // Items & coins (hero OR any clone can grab them for you!)
+    var allBodies = [p].concat(s.clones);
     for (var ii = s.items.length - 1; ii >= 0; ii--) {
       var it = s.items[ii];
       it.age += dt;
       if (s.magnet) {
-        var dx = (p.x + p.w / 2) - (it.x + it.w / 2);
-        var dy = (p.y + p.h / 2) - (it.y + it.h / 2);
-        var d = Math.hypot(dx, dy) || 1;
-        if (d < 120) { it.x += dx / d * 190 * dt; it.y += dy / d * 190 * dt; }
+        var bestD = 120, bestDx = 0, bestDy = 0, found = false;
+        for (var mg = 0; mg < allBodies.length; mg++) {
+          var mb = allBodies[mg];
+          var mdx = (mb.x + (mb.w || p.w) / 2) - (it.x + it.w / 2);
+          var mdy = (mb.y + (mb.h || p.h) / 2) - (it.y + it.h / 2);
+          var md = Math.hypot(mdx, mdy) || 1;
+          if (md < bestD) { bestD = md; bestDx = mdx; bestDy = mdy; found = true; }
+        }
+        if (found) { it.x += bestDx / bestD * 190 * dt; it.y += bestDy / bestD * 190 * dt; }
       }
       if (it.id === 'coin') {
         it.vy *= 0.92;
@@ -1140,7 +1152,15 @@
       } else {
         s.moveBody(it, dt, grav * 0.7, 0.95);
       }
-      if (overlap(p.x, p.y, p.w, p.h, it.x, it.y, it.w, it.h)) {
+      var collector = null;
+      for (var bi = 0; bi < allBodies.length; bi++) {
+        var bd = allBodies[bi];
+        if (overlap(bd.x, bd.y, bd.w || p.w, bd.h || p.h, it.x, it.y, it.w, it.h)) {
+          collector = bd;
+          break;
+        }
+      }
+      if (collector) {
         if (it.id === 'coin') {
           s.coins++;
           sfx('coin');
@@ -1151,9 +1171,12 @@
           else if (it.id === 'megaflower') s.wpnIdx = 1;
           else if (it.id === 'iceflower') s.wpnIdx = 2;
           else if (it.id === 'laser') s.wpnIdx = 3;
-          else if (it.id === 'starmush') p.starT = 8;
-          else if (it.id === 'speedmush') s.spawnPop(p.x, p.y - 6, 'ZOOM!', '#ffe840', '#fff');
-          else if (it.id === 'oneup') s.spawnPop(p.x, p.y - 6, '1UP!', '#ff4848', '#fff');
+          else if (it.id === 'starmush') {
+            p.starT = 8;
+            for (var sc = 0; sc < s.clones.length; sc++) s.clones[sc].starT = 8;
+          }
+          else if (it.id === 'speedmush') s.spawnPop(collector.x, collector.y - 6, 'ZOOM!', '#ffe840', '#fff');
+          else if (it.id === 'oneup') s.spawnPop(collector.x, collector.y - 6, '1UP!', '#ff4848', '#fff');
           s.burst(it.x + 7, it.y + 7, 12, [it.col, '#fff'], 100, 100);
         }
         s.items.splice(ii, 1);
@@ -1176,7 +1199,7 @@
         if (!hitFlag) {
           for (var cfi = 0; cfi < s.clones.length; cfi++) {
             var clf = s.clones[cfi];
-            if (overlap(clf.x, clf.y, 12, 15, fl.x - 5, fl.baseY - fl.h, 12, fl.h)) { hitFlag = true; break; }
+            if (overlap(clf.x, clf.y, clf.w || p.w, clf.h || p.h, fl.x - 5, fl.baseY - fl.h, 12, fl.h)) { hitFlag = true; break; }
           }
         }
         if (hitFlag) {

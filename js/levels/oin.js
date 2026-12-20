@@ -35,7 +35,12 @@
       this.hearts.forEach(function (h) { h.t += dt; h.y -= 14 * dt; });
       this.hearts = this.hearts.filter(function (h) { return h.t < 1.2; });
       var p = G.level && G.level.player;
-      if (!this.won && p && !p.dead && this.overlaps(p)) { this.won = true; G.level.win(); }
+      if (!this.won && p && !p.dead) {
+        var bodies = p.bodies ? p.bodies() : [p];
+        for (var i = 0; i < bodies.length; i++) {
+          if (this.overlaps(bodies[i])) { this.won = true; G.level.win(); break; }
+        }
+      }
     }
     drawHearts(ctx, cam) {
       this.hearts.forEach(function (h) {

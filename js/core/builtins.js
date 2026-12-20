@@ -11,7 +11,12 @@
 
   function touchingPlayer(e) {
     var p = G.level && G.level.player;
-    return p && !p.dead && G.util.overlap(e, p);
+    if (!p || p.dead) return false;
+    var bodies = p.bodies ? p.bodies() : [p];
+    for (var i = 0; i < bodies.length; i++) {
+      if (G.util.overlap(e, bodies[i])) return true;
+    }
+    return false;
   }
 
   class Goal extends G.Entity {
