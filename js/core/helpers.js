@@ -195,13 +195,21 @@
       var bob = opts.hover ? Math.round(Math.sin(t * 7 + idx * 1.7) * 2) : 0;
       var dy = ry + bob;
 
-      // Soft colored aura ring so helpers pop visually against any biome
+      // Soft colored aura ring (rainbow pulse when helper has Star power!)
       ctx.save();
-      ctx.globalAlpha = 0.28 + Math.sin(t * 8 + idx) * 0.08;
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.arc(rx + w / 2, dy + h / 2, Math.max(w, h) * 0.68, 0, Math.PI * 2);
-      ctx.fill();
+      if (opts.starT > 0) {
+        ctx.globalAlpha = 0.45;
+        ctx.fillStyle = COLORS[Math.floor(t * 14 + idx) % COLORS.length];
+        ctx.beginPath();
+        ctx.arc(rx + w / 2, dy + h / 2, Math.max(w, h) * 0.78, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.globalAlpha = 0.28 + Math.sin(t * 8 + idx) * 0.08;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(rx + w / 2, dy + h / 2, Math.max(w, h) * 0.68, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
 
       // Tiny winged jetpack sparks when flying/returning
@@ -281,7 +289,16 @@
       base.jumpCd = 0;
       base.jetFx = 0;
       base.bubbleCd = 0.4 + idx * 0.2;
+      base.power = null;
+      base.speedT = 0;
+      base.starT = 0;
+      base.wanderOff = offX * 1.6;
+      base.wanderT = 0.6 + idx * 0.55;
+      base.hopT = 1.4 + idx * 0.45;
       base.z = 8;
+      base.onHeadBump = function (tx, ty) {
+        if (G.level && G.level.bumpTile) G.level.bumpTile(tx, ty, this);
+      };
       // Place safely above player feet and never inside a solid tile
       if (player) {
         base.y = player.y + (player.h || 15) - base.h;
@@ -337,16 +354,31 @@
       var weapon = this.pickWeapon();
 
       // Pre-gather visible candidate lists once per frame
-      var powerups = [], enemies = [], coins = [];
+      var T = G.TILE || 16;
+      var powerups = [], enemies = [], coins = [], blocks = [];
       for (var i = 0; i < ents.length; i++) {
         var e = ents[i];
         if (!e || e.remove) continue;
         if (e.type === 'mushroom' && (e.rising || 0) <= 0) {
-          if (distSq(e.x, e.y, p.x, p.y) < 195 * 195) powerups.push(e);
+          if (distSq(e.x, e.y, p.x, p.y) < 205 * 205) powerups.push(e);
         } else if (e.isEnemy && e.alive) {
-          if (distSq(e.x, e.y, p.x, p.y) < 175 * 175) enemies.push(e);
+          if (distSq(e.x, e.y, p.x, p.y) < 185 * 185) enemies.push(e);
         } else if (e.type === 'coin' && !e.pop) {
-          if (distSq(e.x, e.y, p.x, p.y) < 165 * 165) coins.push(e);
+          if (distSq(e.x, e.y, p.x, p.y) < 175 * 175) coins.push(e);
+        }
+      }
+      if (map && map.def) {
+        var bx0 = Math.max(0, Math.floor((p.x - 165) / T));
+        var bx1 = Math.min(map.w - 1, Math.floor((p.x + 195) / T));
+        var by0 = Math.max(1, Math.floor((p.y - 110) / T));
+        var by1 = Math.min(map.h - 2, Math.floor((p.y + 40) / T));
+        for (var bty = by0; bty <= by1; bty++) {
+          for (var btx = bx0; btx <= bx1; btx++) {
+            var bd = map.def(btx, bty);
+            if (bd && bd.item && !map.isSolid(btx, bty + 1)) {
+              blocks.push({ tx: btx, ty: bty, x: btx * T + 2, y: (bty + 1) * T + 2, w: 12, h: 12 });
+            }
+          }
         }
       }
 
@@ -358,16 +390,27 @@
         if (h.shotCd > 0) h.shotCd -= dt;
         if (h.jumpCd > 0) h.jumpCd -= dt;
         if (h.jetFx > 0) h.jetFx -= dt;
+        if (h.speedT > 0) h.speedT -= dt;
+        if (h.starT > 0) h.starT -= dt;
+        h.wanderT -= dt;
+        h.hopT -= dt;
+        if (h.wanderT <= 0) {
+          h.wanderT = 1.4 + Math.random() * 1.8;
+          // Roam freely ahead & around the player so helpers genuinely search around
+          var bias = (p.facing || 1) * 18;
+          h.wanderOff = bias + (Math.random() * 2 - 1) * 96;
+        }
 
         // Safe escort offset beside/around player
         var side = hi % 2 === 0 ? -1 : 1;
         var rank = Math.floor(hi / 2);
         var formX = p.x + side * (18 + rank * 14);
-        var formY = p.y - (rank * 6);
+        var roamX = Math.max(4, Math.min((map ? map.pxW - h.w - 4 : 9999), p.x + h.wanderOff));
+        var formY = p.y - (rank * 4);
 
         // Jet-return immediately if helper falls in a pit or drifts too far
-        var farX = Math.abs(h.x - p.x) > 155;
-        var farY = Math.abs(h.y - p.y) > 125;
+        var farX = Math.abs(h.x - p.x) > 168;
+        var farY = Math.abs(h.y - p.y) > 130;
         var inPit = map && (h.y > map.pxH - 6 || h.y < -48);
         if (farX || farY || inPit || !map) {
           var rx = Math.max(4, Math.min((map ? map.pxW - h.w - 4 : 9999), formX));
@@ -384,8 +427,8 @@
           continue;
         }
 
-        // Priority target selection (spread across helpers when multiple enemies/coins exist)
-        var target = null, tKind = 'escort';
+        // Priority target selection: free power-ups > ? blocks > enemies > coins > roaming search
+        var target = null, tKind = 'roam';
         var bestScore = Infinity;
 
         for (var pi = 0; pi < powerups.length; pi++) {
@@ -393,6 +436,13 @@
           if (pu.remove) continue;
           var pd = distSq(h.x, h.y, pu.x, pu.y);
           if (pd < bestScore) { bestScore = pd; target = pu; tKind = 'powerup'; }
+        }
+        if (!target && blocks.length > 0) {
+          for (var bli = 0; bli < blocks.length; bli++) {
+            var bl = blocks[bli];
+            var bld = distSq(h.x, h.y, bl.x, bl.y) + ((bli % want === hi) ? 0 : 1100);
+            if (bld < bestScore) { bestScore = bld; target = bl; tKind = 'block'; }
+          }
         }
         if (!target) {
           for (var ei = 0; ei < enemies.length; ei++) {
@@ -411,14 +461,13 @@
           }
         }
 
-        var tx = target ? (target.x + (target.w || 12) / 2 - h.w / 2) : formX;
+        var tx = target ? (target.x + (target.w || 12) / 2 - h.w / 2) : roamX;
         var ty = target ? (target.y + (target.h || 12) / 2 - h.h / 2) : formY;
         var dx = tx - h.x;
         var dy = ty - h.y;
 
         if (tKind === 'enemy' && target) {
           h.facing = (target.cx != null ? target.cx : target.x) >= (h.x + h.w / 2) ? 1 : -1;
-          // Standoff slightly if shooting ranged enemy, rush in if close
           if (Math.abs(dx) > 42 && Math.abs(dy) < 28) {
             tx = target.x - h.facing * 26;
             dx = tx - h.x;
@@ -429,8 +478,9 @@
           h.facing = p.facing || 1;
         }
 
-        // Physics & navigation (underwater swim vs agile platformer + jetpack assist)
-        var maxSpd = (tKind === 'escort') ? 132 : 146;
+        // Physics & navigation (underwater swim vs agile explorer + jetpack assist)
+        var spdMul = h.speedT > 0 ? 1.32 : 1.0;
+        var maxSpd = ((tKind === 'roam') ? 116 : 148) * spdMul;
         var accel = underwater ? 360 : 620;
         var desiredVx = Math.abs(dx) > 5 ? Math.max(-maxSpd, Math.min(maxSpd, dx * 5.2)) : 0;
         if (desiredVx > h.vx) h.vx = Math.min(desiredVx, h.vx + accel * dt);
@@ -438,27 +488,35 @@
 
         if (underwater) {
           h.gravity = 120;
-          var desiredVy = Math.max(-105, Math.min(105, dy * 3.8));
+          var bobY = tKind === 'roam' ? Math.sin(h.age * 2.5 + hi) * 18 : 0;
+          var desiredVy = Math.max(-105, Math.min(105, (dy + bobY) * 3.8));
           h.vy += (desiredVy - h.vy) * Math.min(1, dt * 6);
           h.bubbleCd -= dt;
           if (h.bubbleCd <= 0 && level.spawn) {
             h.bubbleCd = 0.75 + Math.random() * 0.8;
             level.spawn('swimbubble', { x: h.x + h.w / 2, y: h.y });
           }
+          // Underwater head-bump check for ? blocks
+          if (tKind === 'block' && target && Math.abs(dx) < 10 && Math.abs(h.y - (target.ty + 1) * T) < 12) {
+            level.bumpTile(target.tx, target.ty, h);
+            target = null;
+          }
         } else {
           h.gravity = (level.data && level.data.gravityScale) ? Math.round(720 * level.data.gravityScale) : 720;
-          var wantJump = (dy < -18 && h.onGround && h.jumpCd <= 0) || (h.hitWall && h.onGround && h.jumpCd <= 0);
+          var underBlock = tKind === 'block' && target && Math.abs(dx) < 10 && h.y > (target.ty + 1) * T - 2;
+          var curiousHop = tKind === 'roam' && h.onGround && h.hopT <= 0;
+          if (curiousHop) h.hopT = 1.6 + Math.random() * 2.0;
+          var wantJump = ((underBlock || dy < -18 || h.hitWall || curiousHop) && h.onGround && h.jumpCd <= 0);
           if (wantJump) {
-            h.vy = -275;
+            h.vy = curiousHop ? -215 : -295;
             h.onGround = false;
             h.jumpCd = 0.22;
           }
           // Gentle hover-jet when target is high above or hovering over a gap
-          if (dy < -26 && h.vy > -110) {
+          if (dy < -26 && h.vy > -115) {
             h.vy -= (h.gravity + 280) * dt;
             h.jetFx = 0.14;
           } else if (tKind === 'enemy' && target && h.y + h.h < target.y + 4 && Math.abs(dx) < 22 && h.vy > 0) {
-            // Line up a stomp cleanly
             h.vy += 120 * dt;
           }
           h.vy = Math.min(280, h.vy + h.gravity * dt);
@@ -471,12 +529,15 @@
           h.y += h.vy * dt;
         }
 
-        // Collect power-ups for player!
+        // Collect power-ups for both the player AND the helper's own perk!
         for (var p2 = 0; p2 < powerups.length; p2++) {
           var m = powerups[p2];
           if (m.remove) continue;
           if (rectOverlap(h, m)) {
             m.remove = true;
+            if (SHOT_WEAPONS.indexOf(m.kind) >= 0) h.power = m.kind;
+            else if (m.kind === 'speedmush') h.speedT = 10;
+            else if (m.kind === 'starmush') h.starT = 8;
             if (p.collectPowerup) p.collectPowerup(m.kind);
             h.jetFx = 0.25;
           }
@@ -510,6 +571,12 @@
           if (!en2.alive || en2.remove || !en2.hitBy) continue;
           var edx = (en2.cx != null ? en2.cx : en2.x) - (h.x + h.w / 2);
           var edy = (en2.cy != null ? en2.cy : en2.y) - (h.y + h.h / 2);
+          // Star power knocks out enemies on touch!
+          if (h.starT > 0 && rectOverlap(h, en2)) {
+            en2.hitBy('destroyer', h);
+            if (G.audio && G.audio.sfx) G.audio.sfx('stomp');
+            continue;
+          }
           // Stomp
           if (rectOverlap(h, en2) && h.vy > 10 && h.y + h.h * 0.65 < en2.y + en2.h * 0.75) {
             en2.hitBy('stomp', h);
@@ -528,14 +595,14 @@
           }
         }
 
-        // Fire ranged projectile at closest enemy in line of sight!
+        // Fire ranged projectile (uses the helper's own grabbed power-up first, else player's active weapon!)
         if (tKind === 'enemy' && target && target.alive && !target.remove && h.shotCd <= 0 && G.shots && G.shots.fire) {
           var sdx = (target.cx != null ? target.cx : target.x) - (h.x + h.w / 2);
           var sdy = (target.cy != null ? target.cy : target.y) - (h.y + h.h / 2);
           if (Math.abs(sdx) < 165 && Math.abs(sdy) < 42) {
             h.facing = sdx >= 0 ? 1 : -1;
             h.shotCd = 0.62 + (hi % 2) * 0.12;
-            G.shots.fire(weapon, h);
+            G.shots.fire(h.power || weapon, h);
           }
         }
       }
@@ -552,6 +619,7 @@
           flipX: h.facing < 0,
           slashT: h.slashT,
           jet: h.jetFx > 0,
+          starT: h.starT,
           pose: !h.onGround ? '.jump' : (Math.abs(h.vx) > 8 ? '.walk' : '.stand')
         });
       }

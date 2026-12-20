@@ -597,7 +597,7 @@
             } else if (b.vy < 0) {
               b.y = (r2 + 1) * T;
               b.vy = 0;
-              if (b === s.p && tile === 5) {
+              if ((b === s.p || b.isHelper) && tile === 5) {
                 s.grid[r2][c2] = 2;
                 s.spawnItem(pick(['coin', 'fire', 'megaflower', 'iceflower', 'oneup', 'starmush', 'laser', 'speedmush']), c2 * T + 1, r2 * T - 14);
                 sfx('powerup_appear');
@@ -1069,13 +1069,27 @@
       }
       s.helpers.push({
         idx: hi0,
+        isHelper: true,
         x: shx,
         y: shy,
         vx: 0, vy: 0, w: 12, h: 15, dir: p.dir,
+        power: null, speedT: 0, starT: 0,
+        wanderX: clamp(p.x + (Math.random() * 2 - 1) * 90, 12, W - 24),
+        wanderT: 0.7 + hi0 * 0.5,
+        hopT: 1.4 + hi0 * 0.45,
         onGround: false, slashT: 0, slashCd: 0, shotCd: 0.25 + hi0 * 0.14, jumpCd: 0, jetFx: 0, age: hi0 * 0.4
       });
     }
     if (s.helpers.length > hWant) s.helpers.length = hWant;
+    // Gather unopened ? blocks (tile === 5) so helpers can bump them!
+    var sbBlocks = [];
+    for (var bry = 1; bry < ROWS - 1; bry++) {
+      for (var brx = 0; brx < COLS; brx++) {
+        if (s.grid[bry][brx] === 5 && !s.solidAt(brx, bry + 1)) {
+          sbBlocks.push({ tx: brx, ty: bry, x: brx * T + 2, y: (bry + 1) * T + 2 });
+        }
+      }
+    }
     for (var hi = 0; hi < s.helpers.length; hi++) {
       var hlp = s.helpers[hi];
       hlp.age += dt;
@@ -1084,39 +1098,60 @@
       if (hlp.shotCd > 0) hlp.shotCd -= dt;
       if (hlp.jumpCd > 0) hlp.jumpCd -= dt;
       if (hlp.jetFx > 0) hlp.jetFx -= dt;
+      if (hlp.speedT > 0) hlp.speedT -= dt;
+      if (hlp.starT > 0) hlp.starT -= dt;
+      hlp.wanderT -= dt;
+      hlp.hopT -= dt;
+      if (hlp.wanderT <= 0) {
+        hlp.wanderT = 1.4 + Math.random() * 1.9;
+        hlp.wanderX = clamp(p.x + (Math.random() * 2 - 1) * 110, 12, W - 24);
+      }
 
-      var target = null, tKind = 'escort', bestD = Infinity;
+      var target = null, tKind = 'roam', bestD = Infinity;
       for (var ti = 0; ti < s.items.length; ti++) {
         var tit = s.items[ti];
         var td = Math.hypot(tit.x - hlp.x, tit.y - hlp.y) + (tit.id === 'coin' ? 24 : 0);
         if (td < bestD) { bestD = td; target = tit; tKind = 'item'; }
       }
-      if (!target || tKind === 'item' && target.id === 'coin') {
+      if (!target && sbBlocks.length > 0) {
+        for (var sbi = 0; sbi < sbBlocks.length; sbi++) {
+          var sbl = sbBlocks[sbi];
+          var sbd = Math.hypot(sbl.x - hlp.x, sbl.y - hlp.y) + ((sbi % Math.max(1, hWant) === hi) ? 0 : 28);
+          if (sbd < bestD) { bestD = sbd; target = sbl; tKind = 'block'; }
+        }
+      }
+      if (!target || (tKind === 'item' && target.id === 'coin')) {
         for (var tm = 0; tm < s.mobs.length; tm++) {
           var tmb = s.mobs[tm];
           var md2 = Math.hypot(tmb.x - hlp.x, tmb.y - hlp.y);
-          if (md2 < (target ? bestD - 10 : 180)) { bestD = md2; target = tmb; tKind = 'mob'; }
+          if (md2 < (target ? bestD - 10 : 190)) { bestD = md2; target = tmb; tKind = 'mob'; }
         }
       }
       var fSide = hi % 2 === 0 ? -1 : 1;
-      var fRank = Math.floor(hi / 2);
-      var htx = target ? target.x : (p.x + fSide * (18 + fRank * 14));
-      var hty = target ? target.y : (p.y - fRank * 6);
+      var htx = target ? target.x : hlp.wanderX;
+      var hty = target ? target.y : p.y;
       var hdx = htx - hlp.x, hdy = hty - hlp.y;
       hlp.dir = Math.abs(hdx) > 3 ? (hdx >= 0 ? 1 : -1) : p.dir;
-      var hSpd = tKind === 'escort' ? 128 : 148;
+      var hSpd = (tKind === 'roam' ? 114 : 148) * (hlp.speedT > 0 ? 1.3 : 1);
       hlp.vx += (clamp(hdx * 5.2, -hSpd, hSpd) - hlp.vx) * Math.min(1, dt * 10);
       if (grav === 0) {
         hlp.vy += (clamp(hdy * 4.5, -120, 120) - hlp.vy) * Math.min(1, dt * 10);
       } else {
-        if (hdy < -18 && hlp.onGround && hlp.jumpCd <= 0) {
-          hlp.vy = grav < 0 ? 200 : -245; hlp.onGround = false; hlp.jumpCd = 0.22;
+        var sbUnderBlock = tKind === 'block' && target && Math.abs(hdx) < 12 && hlp.y > (target.ty + 1) * T - 2;
+        var sbHop = tKind === 'roam' && hlp.onGround && hlp.hopT <= 0;
+        var sbWall = hlp.hitWall && Math.abs(hdx) > 6;
+        if (sbHop) hlp.hopT = 1.6 + Math.random() * 2.0;
+        if ((sbUnderBlock || sbWall || hdy < -18 || sbHop) && hlp.onGround && hlp.jumpCd <= 0) {
+          hlp.vy = grav < 0 ? 200 : (sbHop ? -205 : -290); hlp.onGround = false; hlp.jumpCd = 0.22;
         }
-        if (hdy < -28 && hlp.vy > -110) {
-          hlp.vy -= (Math.abs(grav) + 260) * dt; hlp.jetFx = 0.14;
+        // Only engage jetpack when target is genuinely high up (so helpers don't bob mid-air before jumping)
+        if ((sbUnderBlock || sbWall || hdy < -38) && hlp.vy > -140) {
+          hlp.vy -= (Math.abs(grav) + 340) * dt; hlp.jetFx = 0.16;
         }
       }
+      var preVx = hlp.vx;
       s.moveBody(hlp, dt, grav, 0);
+      hlp.hitWall = Math.abs(preVx) > 20 && Math.abs(hlp.vx) < 2;
       hlp.x = clamp(hlp.x, 2, W - hlp.w - 2);
       if (hlp.y > H + 12 || hlp.y < barHeight(s) - 24) {
         hlp.x = clamp(p.x + fSide * 18, 4, W - 16);
@@ -1129,7 +1164,7 @@
         var edy = (target.y + target.def.h / 2) - (hlp.y + hlp.h / 2);
         if (hlp.slashCd <= 0 && Math.abs(edx) < 28 && Math.abs(edy) < 22) {
           hlp.slashT = 0.18; hlp.slashCd = 0.34;
-          target.hp -= 2; target.flash = 0.2; target.vy = -100;
+          target.hp -= (hlp.starT > 0 ? 5 : 2); target.flash = 0.2; target.vy = -100;
           sfx('sword');
           s.burst(target.x + target.def.w / 2, target.y + target.def.h / 2, 6, [G.helpers.colors[hi % 4], '#fff'], 90, 120);
           var rmIdx = s.mobs.indexOf(target);
@@ -1139,7 +1174,7 @@
           }
         } else if (hlp.shotCd <= 0 && Math.abs(edx) < 165 && Math.abs(edy) < 42) {
           hlp.shotCd = 0.65 + (hi % 2) * 0.12;
-          var hw = WEAPONS[s.wpnIdx] || 'fire';
+          var hw = hlp.power || WEAPONS[s.wpnIdx] || 'fire';
           var hk = hw === 'megaflower' ? 'mega' : hw === 'iceflower' ? 'ice' : hw;
           s.shots.push({
             x: hlp.x + hlp.w / 2 + hlp.dir * 6,
@@ -1264,15 +1299,19 @@
           s.burst(it.x + 5, it.y + 6, 5, ['#ffe840', '#fff'], 60, 80);
         } else {
           sfx(it.id === 'megaflower' ? 'confetti' : 'powerup');
-          if (it.id === 'fire') s.wpnIdx = 0;
-          else if (it.id === 'megaflower') s.wpnIdx = 1;
-          else if (it.id === 'iceflower') s.wpnIdx = 2;
-          else if (it.id === 'laser') s.wpnIdx = 3;
+          if (it.id === 'fire') { s.wpnIdx = 0; if (collector.isHelper) collector.power = 'fire'; }
+          else if (it.id === 'megaflower') { s.wpnIdx = 1; if (collector.isHelper) collector.power = 'megaflower'; }
+          else if (it.id === 'iceflower') { s.wpnIdx = 2; if (collector.isHelper) collector.power = 'iceflower'; }
+          else if (it.id === 'laser') { s.wpnIdx = 3; if (collector.isHelper) collector.power = 'laser'; }
           else if (it.id === 'starmush') {
             p.starT = 8;
             for (var sc = 0; sc < s.clones.length; sc++) s.clones[sc].starT = 8;
+            if (s.helpers) for (var sh = 0; sh < s.helpers.length; sh++) s.helpers[sh].starT = 8;
           }
-          else if (it.id === 'speedmush') s.spawnPop(collector.x, collector.y - 6, 'ZOOM!', '#ffe840', '#fff');
+          else if (it.id === 'speedmush') {
+            if (collector.isHelper) collector.speedT = 10;
+            s.spawnPop(collector.x, collector.y - 6, 'ZOOM!', '#ffe840', '#fff');
+          }
           else if (it.id === 'oneup') s.spawnPop(collector.x, collector.y - 6, '1UP!', '#ff4848', '#fff');
           s.burst(it.x + 7, it.y + 7, 12, [it.col, '#fff'], 100, 100);
         }
@@ -1629,7 +1668,7 @@
     if (s.helpers && G.helpers && G.helpers.drawBuddy) {
       s.helpers.forEach(function (h) {
         G.helpers.drawBuddy(ctx, h.x, h.y, h.idx, {
-          w: h.w, h: h.h, t: s.t, flipX: h.dir < 0, slashT: h.slashT, jet: h.jetFx > 0,
+          w: h.w, h: h.h, t: s.t, flipX: h.dir < 0, slashT: h.slashT, jet: h.jetFx > 0, starT: h.starT,
           pose: !h.onGround ? '.jump' : (Math.abs(h.vx) > 8 ? '.walk' : '.stand')
         });
       });
