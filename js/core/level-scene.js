@@ -38,14 +38,23 @@
   };
 
   G.Level = class Level {
-    constructor(id) {
+    constructor(id, opts) {
+      opts = opts || {};
       var data = G.levels.get(id);
       this.id = id;
       this.data = data;
       this.theme = data.theme;
+      this.isSecret = !!data.isSecret;
+      this.exitPipe = data.exitPipe || null;
       this.map = new G.TileMap(data.map.slice());
       this.entities = [];
       this.timers = [];
+      this.pipes = [];
+      this.onPipe = null;
+      this.warping = false;
+      this.warpTimer = 0;
+      this.warpTarget = null;
+      this.warpHold = 0;
       this.time = 0;
       this.state = 'play';       // play | dying | complete | win
       this.stateTimer = 0;
@@ -59,12 +68,15 @@
       var self = this;
       data.entities.forEach(function (s) { self.spawnAtTile(s.type, s.x, s.y, s); });
 
-      // The player (from the player task). Restart at a checkpoint if we reached one.
-      var start = data.start;
+      // The player (from the player task). Restart at return spot or checkpoint if present.
       var cp = G.game.checkpoint;
-      if (cp && cp.levelId === id) start = cp;
+      var start = opts.spawnAt ? opts.spawnAt : ((cp && cp.levelId === id) ? cp : data.start);
+      this.lastSafe = { x: start.x, y: start.y };
 
-      this.populateCoinsAndBoxes(start);
+      if (!this.isSecret) {
+        this.populateCoinsAndBoxes(start);
+        this.ensureAndIndexPipes(start);
+      }
 
       if (G.Player) {
         this.player = new G.Player({ type: 'player' });
@@ -73,6 +85,7 @@
         this.player = new G.Entity({ type: 'player' });
       }
       this.placeAtTile(this.player, start.x, start.y);
+      if (opts.spawnAt) this.player.invuln = 1.2;
       if (data.gravityScale && data.gravityScale !== 1) {
         this.player.gravity = Math.round(G.CONFIG.GRAVITY * data.gravityScale);
       }
@@ -210,6 +223,219 @@
           }
         }
       }
+    }
+
+    // ---------- warp pipes & secret bonus worlds ----------
+    ensureAndIndexPipes(start) {
+      var map = this.map;
+      if (!map || map.w < 12 || map.h < 6) return;
+
+      function scanPipes() {
+        var found = [];
+        for (var ty = 0; ty < map.h; ty++) {
+          for (var tx = 0; tx < map.w - 1; tx++) {
+            if (map.get(tx, ty) === '[' && map.get(tx + 1, ty) === ']') {
+              found.push({ tx: tx, ty: ty });
+            }
+          }
+        }
+        return found;
+      }
+
+      var existing = scanPipes();
+
+      // Auto-place green warp pipes on levels that have fewer than 2 pipes (e.g. L2, L3, L4 have 0; L5-L23 have 1).
+      if (existing.length < 2) {
+        var avoid = [];
+        if (start) avoid.push({ x: start.x, r: 4 });
+        (this.data.entities || []).forEach(function (e) {
+          if (e.type === 'goal') avoid.push({ x: e.x, r: 4 });
+          else if (e.type === 'axe') avoid.push({ x: e.x, r: 5 });
+          else if (e.type === 'checkpoint') avoid.push({ x: e.x, r: 3 });
+          else if (e.type === 'ohno' || e.type === 'boss' || e.type === 'dragon' || e.type === 'king') avoid.push({ x: e.x, r: 5 });
+        });
+        existing.forEach(function (p) { avoid.push({ x: p.tx, r: 6 }); });
+
+        function isAir(tx, ty) {
+          if (tx < 0 || tx >= map.w || ty < 0 || ty >= map.h) return false;
+          var ch = map.get(tx, ty);
+          return ch === '.' || ch === ' ';
+        }
+        function isPipeFloor(tx, ty) {
+          var ch = map.get(tx, ty);
+          if (ch === '[' || ch === ']' || ch === '(' || ch === ')' || ch === 'X' || ch === 'L') return false;
+          var def = map.def(tx, ty);
+          return !!(def && (def.solid || def.oneway) && !def.deadly && !def.item);
+        }
+        function clearOfAvoid(tx) {
+          for (var a = 0; a < avoid.length; a++) {
+            if (Math.abs(tx - avoid[a].x) <= avoid[a].r) return false;
+          }
+          return true;
+        }
+
+        var cands = [];
+        for (var tx = 3; tx < map.w - 4; tx++) {
+          if (!clearOfAvoid(tx)) continue;
+          for (var ty = 5; ty < map.h; ty++) {
+            if (isPipeFloor(tx, ty) && isPipeFloor(tx + 1, ty)) {
+              if (isAir(tx, ty - 1) && isAir(tx + 1, ty - 1) &&
+                  isAir(tx, ty - 2) && isAir(tx + 1, ty - 2) &&
+                  isAir(tx, ty - 3) && isAir(tx + 1, ty - 3) &&
+                  isAir(tx - 1, ty - 1) && isAir(tx + 2, ty - 1)) {
+                cands.push({ tx: tx, fy: ty });
+              }
+              break;
+            }
+          }
+        }
+
+        var need = Math.min(2 - existing.length, cands.length);
+        for (var ni = 0; ni < need; ni++) {
+          var idx = need === 1
+            ? Math.floor(cands.length * 0.5)
+            : (ni === 0 ? Math.floor(cands.length * 0.3) : Math.floor(cands.length * 0.72));
+          var picked = null;
+          for (var off = 0; off < cands.length; off++) {
+            var ci = (idx + off) % cands.length;
+            var cand = cands[ci];
+            if (clearOfAvoid(cand.tx)) { picked = cand; break; }
+          }
+          if (picked) {
+            var py = picked.fy - 2;
+            map.set(picked.tx, py, '[');
+            map.set(picked.tx + 1, py, ']');
+            map.set(picked.tx, py + 1, '(');
+            map.set(picked.tx + 1, py + 1, ')');
+            avoid.push({ x: picked.tx, r: 8 });
+            existing.push({ tx: picked.tx, ty: py });
+          }
+        }
+      }
+
+      // Deterministic seed from level id so each level routes to varied secret worlds.
+      var seed = 0;
+      var sid = String(this.id || '1');
+      for (var s = 0; s < sid.length; s++) seed = (seed * 31 + sid.charCodeAt(s)) >>> 0;
+      var secretIds = (G.secrets && G.secrets.ids && G.secrets.ids.length)
+        ? G.secrets.ids
+        : ['secret_vault'];
+
+      existing.sort(function (a, b) { return a.tx - b.tx; });
+      this.pipes = existing.map(function (p, i) {
+        return {
+          tx: p.tx,
+          ty: p.ty,
+          dest: secretIds[(seed + i) % secretIds.length],
+          label: 'SECRET',
+          isShortcut: false,
+          targetPipe: null
+        };
+      });
+
+      // On 3+ pipe levels, make one middle pipe a cool forward shortcut warp!
+      if (this.pipes.length >= 3) {
+        var last = this.pipes[this.pipes.length - 1];
+        var mid = this.pipes[1];
+        if (last.tx - mid.tx >= 12) {
+          mid.isShortcut = true;
+          mid.targetPipe = { tx: last.tx, ty: last.ty };
+          mid.label = 'WARP';
+        }
+      }
+    }
+
+    findStandingPipe() {
+      var p = this.player;
+      if (!p || !p.onGround || this.warping) return null;
+      var map = this.map;
+      var ty = Math.floor((p.y + p.h + 1) / T);
+      var xs = [Math.floor((p.x + 2) / T), Math.floor((p.x + p.w - 2) / T)];
+      for (var i = 0; i < xs.length; i++) {
+        var tx = xs[i];
+        var ch = map.get(tx, ty);
+        if (ch !== '[' && ch !== ']') continue;
+        var leftX = ch === ']' ? tx - 1 : tx;
+        if (this.isSecret && this.exitPipe) {
+          if (Math.abs(leftX - this.exitPipe.x) <= 1 && Math.abs(ty - this.exitPipe.y) <= 1) {
+            return { isExit: true, tx: this.exitPipe.x, ty: this.exitPipe.y, label: 'EXIT' };
+          }
+          continue;
+        }
+        for (var j = 0; j < this.pipes.length; j++) {
+          if (this.pipes[j].tx === leftX && this.pipes[j].ty === ty) {
+            return this.pipes[j];
+          }
+        }
+      }
+      return null;
+    }
+
+    enterPipe(pipe) {
+      if (this.warping || this.state !== 'play' || !pipe) return false;
+      this.warping = true;
+      this.warpTimer = 0.42;
+      this.lockInput = true;
+      this.warpTarget = pipe;
+      if (G.audio && G.audio.sfx) G.audio.sfx('pipe');
+      this.spawn('popup', {
+        x: (pipe.tx + 1) * T,
+        y: pipe.ty * T - 10,
+        text: pipe.isShortcut ? 'WARP!' : 'SECRET!',
+        color: '#ffe840',
+        altColor: '#40ff90',
+        vy: -36,
+        life: 0.65
+      });
+      return true;
+    }
+
+    exitSecret() {
+      if (this.warping || this.state !== 'play') return false;
+      this.warping = true;
+      this.warpTimer = 0.42;
+      this.lockInput = true;
+      this.warpTarget = { isExit: true };
+      if (G.audio && G.audio.sfx) G.audio.sfx('pipe');
+      this.spawn('popup', {
+        x: this.player.cx,
+        y: this.player.y - 8,
+        text: 'BACK!',
+        color: '#40f0ff',
+        altColor: '#fff',
+        vy: -36,
+        life: 0.65
+      });
+      return true;
+    }
+
+    enterSecretPit() {
+      if (this.warping || this.isSecret || this.state !== 'play') return false;
+      this.warping = true;
+      this.warpTimer = 0.45;
+      this.lockInput = true;
+      var dest = (G.secrets && G.secrets.pickRandom) ? G.secrets.pickRandom() : 'secret_vault';
+      this.warpTarget = { isPit: true, dest: dest };
+      G.game.secretReturn = {
+        levelId: this.id,
+        x: this.lastSafe.x,
+        y: this.lastSafe.y,
+        fromPipe: false
+      };
+      if (G.audio && G.audio.sfx) {
+        G.audio.sfx('confetti');
+        G.audio.sfx('pipe');
+      }
+      this.spawn('popup', {
+        x: this.player.cx,
+        y: Math.min(this.map.pxH - 22, this.player.y - 8),
+        text: 'SECRET WORLD!',
+        color: '#ffe840',
+        altColor: '#ff48b8',
+        vy: -42,
+        life: 0.9
+      });
+      return true;
     }
 
     // ---------- spawning ----------
@@ -358,10 +584,13 @@
       G.audio.sfx('confirm');
       if (target === 'map') {
         G.game.checkpoint = null;
-        var sel = Math.max(0, G.levels.order.indexOf(String(this.id)));
+        var retId = this.isSecret && G.game.secretReturn ? G.game.secretReturn.levelId : this.id;
+        G.game.secretReturn = null;
+        var sel = Math.max(0, G.levels.order.indexOf(String(retId)));
         G.game.saveSession('map', { sel: sel });
         G.scenes.go('map', { sel: sel });
       } else if (target === 'title') {
+        G.game.secretReturn = null;
         G.scenes.go('title');
       }
     }
@@ -440,10 +669,86 @@
       this.map.update(dt);
 
       var p = this.player;
+      if (this.warping) {
+        if (this.warpTarget && !this.warpTarget.isPit) {
+          p.y += 38 * dt;
+        }
+        this.warpTimer -= dt;
+        for (var wi = 0; wi < this.entities.length; wi++) {
+          var we = this.entities[wi];
+          if (we.type === 'popup' && we.active && !we.remove) { we.age += dt; we.update(dt); }
+        }
+        if (this.warpTimer <= 0) {
+          var wt = this.warpTarget;
+          this.warpTarget = null;
+          if (wt && wt.isExit) {
+            var ret = G.game.secretReturn;
+            G.game.secretReturn = null;
+            G.scenes.go('level', {
+              id: (ret && ret.levelId) || '1',
+              spawnAt: ret ? { x: ret.x, y: ret.y } : null
+            });
+          } else if (wt && wt.isPit) {
+            G.scenes.go('level', { id: wt.dest });
+          } else if (wt && wt.isShortcut && wt.targetPipe) {
+            this.warping = false;
+            this.lockInput = false;
+            this.placeAtTile(p, wt.targetPipe.tx, Math.max(1, wt.targetPipe.ty - 1));
+            p.vx = 0; p.vy = -120; p.invuln = 0.8;
+            if (p.clones && p.clones.length) {
+              for (var ci = 0; ci < p.clones.length; ci++) {
+                p.clones[ci].x = p.x; p.clones[ci].y = p.y; p.clones[ci].vx = 0; p.clones[ci].vy = -120;
+              }
+            }
+            if (G.audio && G.audio.sfx) G.audio.sfx('pipe');
+            this.camera.follow(p.cx, p.cy, this.map, 0, true);
+          } else if (wt) {
+            G.game.secretReturn = {
+              levelId: this.id,
+              x: wt.tx,
+              y: Math.max(1, wt.ty - 1),
+              fromPipe: true
+            };
+            G.scenes.go('level', { id: wt.dest });
+          }
+        }
+        return;
+      }
+
       G.util.safe('player.update', p.update, p, [dt]);
+      if (this.warping) return;
       // Boss rooms: if the camera is locked, the player can't walk out of view.
       if (this.camera.minX != null && !p.dead) {
         p.x = G.util.clamp(p.x, this.camera.minX, this.camera.maxX + G.W - p.w);
+      }
+
+      // Track safe standing tile so pit-fall secret rescues return cleanly.
+      if (this.state === 'play' && p.onGround && !p.dead &&
+          !this.map.rectIsDeadly(p.x, p.y, p.w, p.h) && p.y < this.map.pxH - 16) {
+        this.lastSafe = {
+          x: G.util.clamp(Math.floor(p.cx / T), 0, this.map.w - 1),
+          y: G.util.clamp(Math.floor((p.y + p.h - 1) / T), 1, this.map.h - 1)
+        };
+      }
+
+      // Pipe warp prompt & DOWN trigger.
+      this.onPipe = this.state === 'play' ? this.findStandingPipe() : null;
+      if (this.onPipe) {
+        var triggerDown = G.input.pressed('down');
+        if (!triggerDown && G.input.down('down')) {
+          this.warpHold += dt;
+          if (this.warpHold >= 0.12) triggerDown = true;
+        } else {
+          this.warpHold = 0;
+        }
+        if (triggerDown) {
+          this.warpHold = 0;
+          if (this.onPipe.isExit) this.exitSecret();
+          else this.enterPipe(this.onPipe);
+          return;
+        }
+      } else {
+        this.warpHold = 0;
       }
 
       if (this.state !== 'dying') {
@@ -536,6 +841,15 @@
         list.forEach(function (e) { ctx.strokeRect(Math.round(e.x) - cam.ox + 0.5, Math.round(e.y) - cam.oy + 0.5, e.w - 1, e.h - 1); });
       }
 
+      if (this.onPipe && !this.warping) {
+        var hx = (this.onPipe.tx + 1) * T - cam.ox;
+        var hy = this.onPipe.ty * T - cam.oy - 26 + Math.round(Math.sin(this.time * 8) * 2);
+        var hlbl = this.onPipe.isExit ? 'v EXIT' : ('v ' + this.onPipe.label);
+        ctx.fillStyle = 'rgba(0,0,0,0.72)';
+        ctx.fillRect(Math.round(hx - 22), Math.round(hy - 2), 44, 11);
+        G.text(ctx, hlbl, Math.round(hx), Math.round(hy), this.onPipe.isExit ? '#40f0ff' : '#ffe840', { align: 'center', shadow: '#000' });
+      }
+
       if (G.hud && G.hud.draw) G.util.safe('hud.draw', G.hud.draw, G.hud, [ctx, this]);
       else G.text(ctx, G.game.hero + '  @x' + G.game.lives, 8, 8, '#fff', { shadow: '#000' });
 
@@ -548,13 +862,14 @@
   G.scenes.register('level', {
     enter: function (params) {
       try {
-        G.level = new G.Level(params.id);
+        G.level = new G.Level(params.id, params);
       } catch (e) {
         G.errorOnce('building level ' + params.id, e);
         G.level = null;
         G.scenes.go('map');
         return;
       }
+      if (G.touch && G.touch.setMode) G.touch.setMode(false, null, { dpad: true });
       this._onPointer = function (e) {
         if (!G.level) return;
         var canvas = document.getElementById('game');
@@ -578,6 +893,7 @@
     exit: function () {
       var cv = document.getElementById('game');
       if (cv && this._onPointer) cv.removeEventListener('pointerdown', this._onPointer);
+      if (G.touch && G.touch.reset) G.touch.reset();
       G.level = null;
     },
     update: function (dt) { if (G.level) G.level.update(dt); },

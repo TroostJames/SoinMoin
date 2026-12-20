@@ -136,6 +136,12 @@
       }
       if (this.jumping && !cmd.jumpHeld && this.vy < -120) { this.vy *= JUMP_CUT; this.jumping = false; }
       if (this.vy >= 0) this.jumping = false;
+
+      // Gentle UP/DOWN swim arrows in underwater levels.
+      if (G.level && G.level.theme === 'underwater' && !G.level.lockInput) {
+        if (I.down('up')) this.vy = Math.max(this.vy - 340 * dt, -115);
+        else if (I.down('down')) this.vy = Math.min(this.vy + 220 * dt, 155);
+      }
     }
 
     // Active jetpack boost (called by Jump in mid-air OR by the Power button Z / POWER!)
@@ -222,7 +228,15 @@
 
     checkHazards() {
       var map = G.level.map;
-      if (map.rectIsDeadly(this.x, this.y, this.w, this.h) || this.y > map.pxH + 16) this.owner.killBody(this);
+      var deadly = map.rectIsDeadly(this.x, this.y, this.w, this.h);
+      var fellInPit = this.y > map.pxH + 16;
+      if (fellInPit && !deadly && G.level && !G.level.isSecret && !G.level.warping) {
+        var isLastBody = !this.owner.clones || this.owner.clones.length === 0;
+        if (isLastBody && Math.random() < (G.CONFIG.SECRET_PIT_CHANCE || 0.28)) {
+          if (G.level.enterSecretPit && G.level.enterSecretPit()) return;
+        }
+      }
+      if (deadly || fellInPit) this.owner.killBody(this);
     }
 
     onHeadBump(tx, ty) { G.level.bumpTile(tx, ty, this); }

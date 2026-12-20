@@ -57,7 +57,8 @@
     { id: 'clr', label: 'SET', col: '#40ff90' }
   ];
 
-  // Tile ids: 0=air, 1=ground, 2=brick, 3=rainbow, 4=bounce, 5=qbox, 6=tnt, 7=ice, 8=lava, 9=gold
+  // Tile ids: 0=air, 1=ground, 2=brick, 3=rainbow, 4=bounce, 5=qbox, 6=tnt, 7=ice, 8=lava, 9=pipe
+  var PIPE_COLORS = ['#38d848', '#40f0ff', '#ff48b8', '#ffe840', '#a858ff'];
   var BLOCK_ITEMS = [
     { id: 'ground',  tile: 1, label: 'GRN', col: '#c86c2c' },
     { id: 'brick',   tile: 2, label: 'BRK', col: '#b84c1c' },
@@ -67,6 +68,7 @@
     { id: 'tnt',     tile: 6, label: 'TNT', col: '#ff3020' },
     { id: 'ice',     tile: 7, label: 'ICE', col: '#60e8ff' },
     { id: 'lava',    tile: 8, label: 'LAV', col: '#ff5810' },
+    { id: 'pipe',    tile: 9, label: 'PIP', col: '#30c848' },
     { id: 'erase',   tile: 0, label: 'ERA', col: '#506080' }
   ];
 
@@ -146,6 +148,19 @@
   }
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function getPipes(s) {
+    var list = [];
+    for (var r = 0; r < ROWS; r++) {
+      for (var c = 0; c < COLS; c++) {
+        if (s.grid[r][c] === 9) {
+          var idx = list.length;
+          var pair = Math.floor(idx / 2);
+          list.push({ r: r, c: c, idx: idx, pair: pair, color: PIPE_COLORS[pair % PIPE_COLORS.length] });
+        }
+      }
+    }
+    return list;
+  }
   function canvasPoint(e) {
     var cv = document.getElementById('game');
     if (!cv) return null;
@@ -184,6 +199,7 @@
       g[7][10] = 6; g[7][11] = 6; g[8][10] = 2; g[8][11] = 2; // TNT tower!
       g[11][12] = 6;
       g[9][2] = 7; g[9][3] = 7;
+      g[12][4] = 9; g[8][2] = 9; // matching green warp pipe pair!
       s.spawnItem('coin', 5 * T + 3, 8 * T);
       s.spawnItem('coin', 6 * T + 3, 7 * T + 6);
       s.spawnItem('coin', 7 * T + 3, 7 * T + 2);
@@ -270,7 +286,7 @@
       p: {
         x: 32, y: 160, vx: 0, vy: 0, dir: 1,
         w: 12, h: 15, onGround: false, jumps: 0,
-        slashT: 0, slashCd: 0, fireCd: 0, starT: 0, invT: 0, jetFx: 0
+        slashT: 0, slashCd: 0, fireCd: 0, starT: 0, invT: 0, jetFx: 0, pipeCd: 0
       },
       clones: [],
       mobs: [],
@@ -538,7 +554,7 @@
       solidAt: function (tx, ty) {
         if (tx < 0 || tx >= COLS || ty < 0 || ty >= ROWS) return false;
         var v = s.grid[ty][tx];
-        return v === 1 || v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7;
+        return v === 1 || v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 || v === 9;
       },
 
       moveBody: function (b, dt, grav, bounceMul) {
@@ -889,12 +905,19 @@
     if (p.starT > 0) p.starT -= dt;
     if (p.invT > 0) p.invT -= dt;
     if (p.jetFx > 0) p.jetFx -= dt;
+    if (p.pipeCd > 0) p.pipeCd -= dt;
 
     // Player controls
     var ax = G.input.axisX();
     var spd = (p.starT > 0 ? 155 : 112);
     if (ax !== 0) { p.vx = ax * spd; p.dir = ax; }
     else p.vx *= 0.72;
+
+    if (grav === 0 || grav < 0) {
+      if (G.input.down('up')) p.vy = grav < 0 ? -135 : -115;
+      else if (G.input.down('down')) p.vy = grav < 0 ? 135 : 115;
+      else if (grav === 0) p.vy *= 0.85;
+    }
 
     if (G.input.pressed('jump')) {
       if (grav < 0) { p.vy = 210; sfx('jump'); }
@@ -935,6 +958,45 @@
       p.vy = -270;
       s.burst(p.x + p.w / 2, p.y + p.h, 8, ['#ff5810', '#ffe840'], 90, 150);
       sfx('fire');
+    }
+
+    // Paired warp pipe teleport when pressing DOWN on a pipe tile!
+    if (p.pipeCd <= 0 && (G.input.pressed('down') || G.input.down('down'))) {
+      var feetR = Math.floor((p.y + p.h + 2) / T);
+      var feetC = clamp(Math.floor((p.x + p.w / 2) / T), 0, COLS - 1);
+      if (feetR >= 0 && feetR < ROWS && s.grid[feetR][feetC] === 9) {
+        var pipes = getPipes(s);
+        var src = null, dst = null;
+        for (var pi = 0; pi < pipes.length; pi++) {
+          if (pipes[pi].r === feetR && pipes[pi].c === feetC) { src = pipes[pi]; break; }
+        }
+        if (src) {
+          for (var pj = 0; pj < pipes.length; pj++) {
+            if (pipes[pj].pair === src.pair && (pipes[pj].r !== src.r || pipes[pj].c !== src.c)) {
+              dst = pipes[pj]; break;
+            }
+          }
+          p.pipeCd = 0.45;
+          if (dst) {
+            sfx('pipe');
+            s.burst(src.c * T + 8, src.r * T + 4, 12, [src.color, '#fff'], 90, 100);
+            p.x = dst.c * T + (T - p.w) / 2;
+            p.y = dst.r * T - p.h;
+            p.vx = 0; p.vy = -170;
+            for (var pcl = 0; pcl < s.clones.length; pcl++) {
+              s.clones[pcl].x = p.x; s.clones[pcl].y = p.y; s.clones[pcl].vy = -170;
+            }
+            s.burst(dst.c * T + 8, dst.r * T + 4, 14, [dst.color, '#ffe840', '#fff'], 110, 90);
+            s.spawnPop(dst.c * T + 8, dst.r * T - 10, 'WARP!', dst.color, '#fff');
+          } else {
+            sfx('pipe'); sfx('confetti');
+            s.burst(src.c * T + 8, src.r * T + 4, 18, RAINBOW, 130, 80);
+            for (var sc = 0; sc < 4; sc++) s.spawnItem('coin', clamp(src.c * T + rnd(-12, 20), 8, W - 8), 46);
+            p.y = 44; p.vy = -90;
+            s.spawnPop(p.x + p.w / 2, 58, 'SKY WARP!', '#ffe840', '#40f0ff');
+          }
+        }
+      }
     }
 
     // Party mode auto-confetti!
@@ -1191,7 +1253,7 @@
     }
   }
 
-  function drawTile(s, ctx, tile, x, y) {
+  function drawTile(s, ctx, tile, x, y, pipeCol) {
     if (tile === 1) {
       if (!G.sprites.draw(ctx, 'tile.ground.top', x, y)) { ctx.fillStyle = '#c86c2c'; ctx.fillRect(x, y, T, T); ctx.fillStyle = '#38b838'; ctx.fillRect(x, y, T, 4); }
     } else if (tile === 2) {
@@ -1230,6 +1292,18 @@
       ctx.fillStyle = Math.floor(s.t * 6 + x) % 2 === 0 ? '#ff4810' : '#ff8818';
       ctx.fillRect(x, y, T, T);
       ctx.fillStyle = '#ffe840'; ctx.fillRect(x + 2, y + 1, 6, 2); ctx.fillRect(x + 10, y + 3, 4, 2);
+    } else if (tile === 9) {
+      var pc = pipeCol || '#38d848';
+      // Pipe body
+      ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 6, T - 4, T - 6);
+      ctx.fillStyle = pc; ctx.fillRect(x + 3, y + 7, T - 6, T - 7);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x + 4, y + 7, 3, T - 7);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x + T - 5, y + 7, 2, T - 7);
+      // Pipe lip / rim
+      ctx.fillStyle = '#000'; ctx.fillRect(x, y, T, 7);
+      ctx.fillStyle = pc; ctx.fillRect(x + 1, y + 1, T - 2, 5);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(x + 2, y + 1, 4, 5);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x + T - 3, y + 1, 2, 5);
     }
   }
 
@@ -1303,11 +1377,26 @@
     if (s.shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * s.shake), Math.round((Math.random() - 0.5) * s.shake));
     drawSky(s, ctx);
 
-    // Draw grid blocks
+    // Draw grid blocks (with colored pipe pairing!)
+    var pipeList = getPipes(s);
+    var pipeMap = {};
+    for (var pm = 0; pm < pipeList.length; pm++) pipeMap[pipeList[pm].r + ',' + pipeList[pm].c] = pipeList[pm];
     for (var r = 0; r < ROWS; r++) {
       for (var c = 0; c < COLS; c++) {
-        if (s.grid[r][c]) drawTile(s, ctx, s.grid[r][c], c * T, r * T);
+        var tv = s.grid[r][c];
+        if (tv) {
+          var pinfo = tv === 9 ? pipeMap[r + ',' + c] : null;
+          drawTile(s, ctx, tv, c * T, r * T, pinfo ? pinfo.color : null);
+        }
       }
+    }
+    // Bobbing 'v' indicator when standing on a warp pipe!
+    var fr = Math.floor((s.p.y + s.p.h + 2) / T);
+    var fc = clamp(Math.floor((s.p.x + s.p.w / 2) / T), 0, COLS - 1);
+    if (fr >= 0 && fr < ROWS && s.grid[fr][fc] === 9) {
+      var hp = pipeMap[fr + ',' + fc];
+      var hy = fr * T - 24 + Math.round(Math.sin(s.t * 9) * 2);
+      G.text(ctx, 'v', fc * T + 8, hy, hp ? hp.color : '#ffe840', { align: 'center', shadow: '#000' });
     }
 
     // Draw custom Goal Flags!
@@ -1483,7 +1572,7 @@
     enter: function () {
       this.s = createSandbox();
       var self = this;
-      if (G.touch && G.touch.setMode) G.touch.setMode(true, { jump: 'JUMP', sword: 'SLASH', power: 'BLAST' });
+      if (G.touch && G.touch.setMode) G.touch.setMode(true, { jump: 'JUMP', sword: 'SLASH', power: 'BLAST' }, { dpad: true });
       G.audio.playMusic('overworld');
 
       this._onDown = function (e) {
