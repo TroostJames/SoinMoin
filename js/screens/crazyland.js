@@ -553,7 +553,7 @@
         if (this.phase === 'flip' && this.fl) {
           var fl = this.fl;
           var tx = 54 + side * (18 + rank * 14);
-          var ty = fl.y - 12 + Math.sin(this.t * 4 + i * 1.5) * 14;
+          var ty = clamp(fl.y - 12 + Math.sin(this.t * 4 + i * 1.5) * 14, 46, 190);
           h.x += (tx - h.x) * Math.min(1, dt * 6);
           h.y += (ty - h.y) * Math.min(1, dt * 6);
           for (var oi = fl.objs.length - 1; oi >= 0; oi--) {

@@ -51,6 +51,19 @@
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   }
 
+  function rectHitsSolid(map, x, y, w, h) {
+    if (!map || !map.isSolid) return false;
+    var T = (G.TILE || 16);
+    var x0 = Math.floor(x / T), x1 = Math.floor((x + w - 0.01) / T);
+    var y0 = Math.floor(y / T), y1 = Math.floor((y + h - 0.01) / T);
+    for (var ty = y0; ty <= y1; ty++) {
+      for (var tx = x0; tx <= x1; tx++) {
+        if (map.isSolid(tx, ty)) return true;
+      }
+    }
+    return false;
+  }
+
   var initial = loadState();
 
   var helpers = {
@@ -200,10 +213,15 @@
       var hero = (G.game && G.game.hero) || 'soin';
       var buddyName = idx % 2 === 0 ? hero : (hero === 'soin' ? 'moin' : 'soin');
       var pose = opts.slashT > 0 ? '.swing' : (opts.pose || '.stand');
-      var drawn = G.sprites && G.sprites.draw && G.sprites.draw(ctx, buddyName + pose, rx, dy, {
+      var fullName = buddyName + pose;
+      var sc = opts.scale || 1;
+      var sz = (G.sprites && G.sprites.size) ? G.sprites.size(fullName) : null;
+      var sx = sz ? Math.round(x + w / 2 - (sz.w * sc) / 2) : rx;
+      var sy = sz ? Math.round(y + h - sz.h * sc) + bob : dy;
+      var drawn = G.sprites && G.sprites.draw && G.sprites.draw(ctx, fullName, sx, sy, {
         flipX: !!opts.flipX,
         frame: Math.floor(t * 9 + idx) % 2,
-        scale: opts.scale || 1
+        scale: sc
       });
       if (!drawn) {
         ctx.fillStyle = col;
@@ -216,20 +234,21 @@
       // Colored sword slash arc
       if (opts.slashT > 0) {
         var dir = opts.flipX ? -1 : 1;
-        var sx = dir > 0 ? rx + w : rx - 14;
-        if (!(G.sprites && G.sprites.draw && G.sprites.draw(ctx, 'fx.sword', sx, dy + 1, { flipX: !!opts.flipX }))) {
+        var slx = dir > 0 ? rx + w : rx - 14;
+        if (!(G.sprites && G.sprites.draw && G.sprites.draw(ctx, 'fx.sword', slx, dy + 1, { flipX: !!opts.flipX }))) {
           ctx.fillStyle = col;
-          ctx.fillRect(sx, dy + 4, 14, 4);
+          ctx.fillRect(slx, dy + 4, 14, 4);
         }
       }
 
-      // Tiny color badge diamond + label above helper
+      // Tiny color badge diamond above helper
       if (!opts.noTag) {
         var cx = rx + Math.round(w / 2);
+        var topY = sz ? sy : dy;
         ctx.fillStyle = '#000';
-        ctx.fillRect(cx - 2, dy - 6, 4, 4);
+        ctx.fillRect(cx - 2, topY - 6, 4, 4);
         ctx.fillStyle = col;
-        ctx.fillRect(cx - 1, dy - 5, 2, 2);
+        ctx.fillRect(cx - 1, topY - 5, 2, 2);
       }
     },
 
@@ -253,7 +272,7 @@
       base.facing = player ? (player.facing || 1) : 1;
       base.onGround = false;
       base.gravity = (G.CONFIG && G.CONFIG.GRAVITY) || 720;
-      base.solid = false;
+      base.solid = true;
       base.alive = true;
       base.age = idx * 0.4;
       base.slashT = 0;
@@ -263,6 +282,15 @@
       base.jetFx = 0;
       base.bubbleCd = 0.4 + idx * 0.2;
       base.z = 8;
+      // Place safely above player feet and never inside a solid tile
+      if (player) {
+        base.y = player.y + (player.h || 15) - base.h;
+        var map = G.level && G.level.map;
+        if (rectHitsSolid(map, base.x, base.y, base.w, base.h)) {
+          base.x = player.x;
+          base.y = player.y + (player.h || 15) - base.h;
+        }
+      }
       return base;
     },
 
@@ -342,8 +370,14 @@
         var farY = Math.abs(h.y - p.y) > 125;
         var inPit = map && (h.y > map.pxH - 6 || h.y < -48);
         if (farX || farY || inPit || !map) {
-          h.x = Math.max(4, Math.min((map ? map.pxW - h.w - 4 : 9999), formX));
-          h.y = Math.max(8, formY - 10);
+          var rx = Math.max(4, Math.min((map ? map.pxW - h.w - 4 : 9999), formX));
+          var ry = Math.max(8, p.y + (p.h || 15) - h.h);
+          if (rectHitsSolid(map, rx, ry, h.w, h.h)) {
+            rx = p.x;
+            ry = Math.max(8, p.y + (p.h || 15) - h.h);
+          }
+          h.x = rx;
+          h.y = ry;
           h.vx = 0;
           h.vy = 0;
           h.jetFx = 0.45;

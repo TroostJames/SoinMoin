@@ -1061,10 +1061,16 @@
     if (!s.helpers) s.helpers = [];
     while (s.helpers.length < hWant) {
       var hi0 = s.helpers.length;
+      var shx = clamp(p.x + (hi0 % 2 === 0 ? -18 : 18) * (1 + Math.floor(hi0 / 2) * 0.5), 4, W - 16);
+      var shy = Math.max(barHeight(s) + 4, p.y + (p.h || 15) - 15);
+      if (s.solidAt(Math.floor(shx / T), Math.floor((shy + 14) / T)) || s.solidAt(Math.floor((shx + 11) / T), Math.floor((shy + 14) / T))) {
+        shx = p.x;
+        shy = Math.max(barHeight(s) + 4, p.y + (p.h || 15) - 15);
+      }
       s.helpers.push({
         idx: hi0,
-        x: clamp(p.x + (hi0 % 2 === 0 ? -18 : 18) * (1 + Math.floor(hi0 / 2) * 0.5), 4, W - 16),
-        y: Math.max(barHeight(s) + 4, p.y - 6),
+        x: shx,
+        y: shy,
         vx: 0, vy: 0, w: 12, h: 15, dir: p.dir,
         onGround: false, slashT: 0, slashCd: 0, shotCd: 0.25 + hi0 * 0.14, jumpCd: 0, jetFx: 0, age: hi0 * 0.4
       });
