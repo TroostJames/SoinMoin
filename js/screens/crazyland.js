@@ -363,6 +363,7 @@
       music(st.id === 'boss' ? 'crazyboss' : 'crazy');
       sfx('ring');
 
+      this.helpers = [];
       if (st.id === 'flip') this.initFlip();
       else if (st.id === 'pinball') this.initPinball();
       else if (st.id === 'blaster') this.initBlaster();
@@ -529,6 +530,134 @@
       else if (this.phase === 'blaster') this.updateBlaster(dt);
       else if (this.phase === 'coaster') this.updateCoaster(dt);
       else if (this.phase === 'boss') this.updateBoss(dt);
+      if (this.clearT <= 0 && this.failT <= 0) this.updateHelpers(dt);
+    },
+
+    updateHelpers: function (dt) {
+      var want = (G.helpers && G.helpers.activeCount) ? G.helpers.activeCount() : 0;
+      if (!this.helpers) this.helpers = [];
+      while (this.helpers.length < want) {
+        var idx = this.helpers.length;
+        this.helpers.push({ idx: idx, x: 52 + idx * 14, y: 120, cd: 0.7 + idx * 0.25, slashT: 0, bolts: [] });
+      }
+      if (this.helpers.length > want) this.helpers.length = want;
+      if (!want) return;
+
+      for (var i = 0; i < this.helpers.length; i++) {
+        var h = this.helpers[i];
+        h.cd -= dt;
+        if (h.slashT > 0) h.slashT -= dt;
+        var side = i % 2 === 0 ? -1 : 1;
+        var rank = Math.floor(i / 2);
+
+        if (this.phase === 'flip' && this.fl) {
+          var fl = this.fl;
+          var tx = 54 + side * (18 + rank * 14);
+          var ty = fl.y - 12 + Math.sin(this.t * 4 + i * 1.5) * 14;
+          h.x += (tx - h.x) * Math.min(1, dt * 6);
+          h.y += (ty - h.y) * Math.min(1, dt * 6);
+          for (var oi = fl.objs.length - 1; oi >= 0; oi--) {
+            var o = fl.objs[oi];
+            if (o.t === 'star' && Math.abs(o.x - h.x) < 26 && Math.abs(o.y - h.y) < 34) {
+              this.addScore(50, o.x, o.y);
+              addBurst(this, o.x, o.y, 4, 50, ['#ffe840', G.helpers.colors[i % 4]], 0);
+              fl.objs.splice(oi, 1);
+            } else if (o.t === 'pinata' && Math.abs(o.x - h.x) < 36) {
+              h.slashT = 0.2;
+              this.addScore(150, o.x, o.y, 'AI!');
+              addConfetti(this, o.x, o.y, 10);
+              fl.objs.splice(oi, 1);
+            }
+          }
+        } else if (this.phase === 'pinball' && this.pb) {
+          var pb = this.pb;
+          var ptx = clamp(pb.x + side * (18 + rank * 14), 14, W - 14);
+          var pty = clamp(pb.y - 10 + Math.cos(this.t * 4 + i) * 16, 40, H - 24);
+          h.x += (ptx - h.x) * Math.min(1, dt * 5);
+          h.y += (pty - h.y) * Math.min(1, dt * 5);
+          for (var pi = pb.items.length - 1; pi >= 0; pi--) {
+            var it = pb.items[pi];
+            var sx = it.x - pb.scroll;
+            if (Math.abs(sx - h.x) < 28 && Math.abs(it.y - h.y) < 34) {
+              if (it.t === 'key') {
+                pb.keys++;
+                this.addScore(300, sx, it.y, 'KEY!');
+                sfx('oneup');
+                pb.items.splice(pi, 1);
+                if (pb.keys >= pb.need) { this.winStage(); return; }
+              } else {
+                this.addScore(50, sx, it.y);
+                pb.items.splice(pi, 1);
+              }
+            }
+          }
+        } else if (this.phase === 'blaster' && this.bl) {
+          var bl = this.bl;
+          var btx = clamp(bl.x + side * (20 + rank * 14), 14, W - 14);
+          var bty = clamp(bl.y + rank * 8, 58, 212);
+          h.x += (btx - h.x) * Math.min(1, dt * 7);
+          h.y += (bty - h.y) * Math.min(1, dt * 7);
+          if (h.cd <= 0 && bl.foes.length > 0) {
+            h.cd = 0.55 + (i % 2) * 0.14;
+            bl.shots.push({ x: h.x, y: h.y - 8, vy: -300, c: G.helpers.colors[i % 4] });
+          }
+        } else if (this.phase === 'coaster' && this.co) {
+          var co = this.co;
+          var ctx2 = 60 + side * (18 + rank * 12);
+          var cty2 = clamp(co.y - 16 + Math.sin(this.t * 5 + i) * 14, 38, H - 24);
+          h.x += (ctx2 - h.x) * Math.min(1, dt * 6);
+          h.y += (cty2 - h.y) * Math.min(1, dt * 6);
+          for (var ci = co.stars.length - 1; ci >= 0; ci--) {
+            var st = co.stars[ci];
+            var csx = st.x - co.dist;
+            if (Math.abs(csx - h.x) < 28 && Math.abs(st.y - h.y) < 36) {
+              this.addScore(75, csx, st.y);
+              addBurst(this, csx, st.y, 4, 55, ['#ffe840', G.helpers.colors[i % 4]], 0);
+              co.stars.splice(ci, 1);
+            }
+          }
+        } else if (this.phase === 'boss' && this.bs) {
+          var bs = this.bs;
+          var dstx = clamp(bs.px + side * (22 + rank * 14), 14, W - 14);
+          var dsty = clamp(bs.py - 20 + Math.sin(this.t * 4 + i) * 10, 44, 186);
+          h.x += (dstx - h.x) * Math.min(1, dt * 5.5);
+          h.y += (dsty - h.y) * Math.min(1, dt * 5.5);
+          if (h.cd <= 0 && bs.bhp > 0) {
+            h.cd = 1.45 + (i % 2) * 0.25;
+            h.slashT = 0.16;
+            h.bolts.push({ x: h.x, y: h.y - 6, c: G.helpers.colors[i % 4], life: 2.0 });
+          }
+          for (var bj = h.bolts.length - 1; bj >= 0; bj--) {
+            var bt = h.bolts[bj];
+            bt.life -= dt;
+            var ddx = bs.bx - bt.x, ddy = bs.by - bt.y;
+            var dd = Math.hypot(ddx, ddy) || 1;
+            bt.x += (ddx / dd) * 210 * dt;
+            bt.y += (ddy / dd) * 210 * dt;
+            if (dd < 20) {
+              this.hitBoss(1, bs.bx, bs.by, 'AI!');
+              h.bolts.splice(bj, 1);
+            } else if (bt.life <= 0) h.bolts.splice(bj, 1);
+          }
+        }
+      }
+    },
+
+    drawHelpers: function (ctx) {
+      if (!this.helpers || !this.helpers.length || this.phase === 'hub') return;
+      if (!G.helpers || !G.helpers.drawBuddy) return;
+      for (var i = 0; i < this.helpers.length; i++) {
+        var h = this.helpers[i];
+        G.helpers.drawBuddy(ctx, h.x - 6, h.y - 8, h.idx, {
+          t: this.t, hover: true, slashT: h.slashT, pose: '.jump'
+        });
+        for (var j = 0; j < h.bolts.length; j++) {
+          var bt = h.bolts[j];
+          ctx.fillStyle = bt.c;
+          ctx.beginPath(); ctx.arc(Math.round(bt.x), Math.round(bt.y), 4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(bt.x - 1), Math.round(bt.y - 1), 2, 2);
+        }
+      }
     },
 
     draw: function (ctx) {
@@ -543,6 +672,7 @@
       else if (this.phase === 'coaster') this.drawCoaster(ctx);
       else if (this.phase === 'boss') this.drawBoss(ctx);
 
+      this.drawHelpers(ctx);
       drawFx(this, ctx);
 
       if (this.phase !== 'hub') {

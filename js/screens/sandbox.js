@@ -289,6 +289,7 @@
         slashT: 0, slashCd: 0, fireCd: 0, starT: 0, invT: 0, jetFx: 0, pipeCd: 0
       },
       clones: [],
+      helpers: [],
       mobs: [],
       items: [],
       flags: [],
@@ -1055,6 +1056,96 @@
       }
     }
 
+    // Autonomous AI Helper Squad (chases mobs, collects coins/power-ups, never breaks custom TNT)
+    var hWant = (G.helpers && G.helpers.activeCount) ? G.helpers.activeCount() : 0;
+    if (!s.helpers) s.helpers = [];
+    while (s.helpers.length < hWant) {
+      var hi0 = s.helpers.length;
+      s.helpers.push({
+        idx: hi0,
+        x: clamp(p.x + (hi0 % 2 === 0 ? -18 : 18) * (1 + Math.floor(hi0 / 2) * 0.5), 4, W - 16),
+        y: Math.max(barHeight(s) + 4, p.y - 6),
+        vx: 0, vy: 0, w: 12, h: 15, dir: p.dir,
+        onGround: false, slashT: 0, slashCd: 0, shotCd: 0.25 + hi0 * 0.14, jumpCd: 0, jetFx: 0, age: hi0 * 0.4
+      });
+    }
+    if (s.helpers.length > hWant) s.helpers.length = hWant;
+    for (var hi = 0; hi < s.helpers.length; hi++) {
+      var hlp = s.helpers[hi];
+      hlp.age += dt;
+      if (hlp.slashT > 0) hlp.slashT -= dt;
+      if (hlp.slashCd > 0) hlp.slashCd -= dt;
+      if (hlp.shotCd > 0) hlp.shotCd -= dt;
+      if (hlp.jumpCd > 0) hlp.jumpCd -= dt;
+      if (hlp.jetFx > 0) hlp.jetFx -= dt;
+
+      var target = null, tKind = 'escort', bestD = Infinity;
+      for (var ti = 0; ti < s.items.length; ti++) {
+        var tit = s.items[ti];
+        var td = Math.hypot(tit.x - hlp.x, tit.y - hlp.y) + (tit.id === 'coin' ? 24 : 0);
+        if (td < bestD) { bestD = td; target = tit; tKind = 'item'; }
+      }
+      if (!target || tKind === 'item' && target.id === 'coin') {
+        for (var tm = 0; tm < s.mobs.length; tm++) {
+          var tmb = s.mobs[tm];
+          var md2 = Math.hypot(tmb.x - hlp.x, tmb.y - hlp.y);
+          if (md2 < (target ? bestD - 10 : 180)) { bestD = md2; target = tmb; tKind = 'mob'; }
+        }
+      }
+      var fSide = hi % 2 === 0 ? -1 : 1;
+      var fRank = Math.floor(hi / 2);
+      var htx = target ? target.x : (p.x + fSide * (18 + fRank * 14));
+      var hty = target ? target.y : (p.y - fRank * 6);
+      var hdx = htx - hlp.x, hdy = hty - hlp.y;
+      hlp.dir = Math.abs(hdx) > 3 ? (hdx >= 0 ? 1 : -1) : p.dir;
+      var hSpd = tKind === 'escort' ? 128 : 148;
+      hlp.vx += (clamp(hdx * 5.2, -hSpd, hSpd) - hlp.vx) * Math.min(1, dt * 10);
+      if (grav === 0) {
+        hlp.vy += (clamp(hdy * 4.5, -120, 120) - hlp.vy) * Math.min(1, dt * 10);
+      } else {
+        if (hdy < -18 && hlp.onGround && hlp.jumpCd <= 0) {
+          hlp.vy = grav < 0 ? 200 : -245; hlp.onGround = false; hlp.jumpCd = 0.22;
+        }
+        if (hdy < -28 && hlp.vy > -110) {
+          hlp.vy -= (Math.abs(grav) + 260) * dt; hlp.jetFx = 0.14;
+        }
+      }
+      s.moveBody(hlp, dt, grav, 0);
+      hlp.x = clamp(hlp.x, 2, W - hlp.w - 2);
+      if (hlp.y > H + 12 || hlp.y < barHeight(s) - 24) {
+        hlp.x = clamp(p.x + fSide * 18, 4, W - 16);
+        hlp.y = Math.max(barHeight(s) + 4, p.y - 8);
+        hlp.vy = 0; hlp.jetFx = 0.35;
+      }
+      // Helper slashes & shoots mobs (no custom TNT destruction)
+      if (tKind === 'mob' && target) {
+        var edx = (target.x + target.def.w / 2) - (hlp.x + hlp.w / 2);
+        var edy = (target.y + target.def.h / 2) - (hlp.y + hlp.h / 2);
+        if (hlp.slashCd <= 0 && Math.abs(edx) < 28 && Math.abs(edy) < 22) {
+          hlp.slashT = 0.18; hlp.slashCd = 0.34;
+          target.hp -= 2; target.flash = 0.2; target.vy = -100;
+          sfx('sword');
+          s.burst(target.x + target.def.w / 2, target.y + target.def.h / 2, 6, [G.helpers.colors[hi % 4], '#fff'], 90, 120);
+          var rmIdx = s.mobs.indexOf(target);
+          if (target.hp <= 0 && rmIdx >= 0) {
+            s.spawnItem('coin', target.x + target.def.w / 2, target.y);
+            s.mobs.splice(rmIdx, 1);
+          }
+        } else if (hlp.shotCd <= 0 && Math.abs(edx) < 165 && Math.abs(edy) < 42) {
+          hlp.shotCd = 0.65 + (hi % 2) * 0.12;
+          var hw = WEAPONS[s.wpnIdx] || 'fire';
+          var hk = hw === 'megaflower' ? 'mega' : hw === 'iceflower' ? 'ice' : hw;
+          s.shots.push({
+            x: hlp.x + hlp.w / 2 + hlp.dir * 6,
+            y: hlp.y + hlp.h / 2,
+            vx: hlp.dir * (hk === 'laser' ? 270 : 185),
+            vy: hk === 'fire' ? -55 : 0,
+            kind: hk, bounce: hk === 'fire', life: 1.5, fromHelper: true
+          });
+        }
+      }
+    }
+
     // Player shots
     for (var si = s.shots.length - 1; si >= 0; si--) {
       var sh = s.shots[si];
@@ -1063,7 +1154,7 @@
       sh.x += sh.vx * dt; sh.y += sh.vy * dt;
       var stx2 = Math.floor(sh.x / T), sty2 = Math.floor(sh.y / T);
       if (stx2 >= 0 && stx2 < COLS && sty2 >= 0 && sty2 < ROWS && s.solidAt(stx2, sty2)) {
-        if (s.grid[sty2][stx2] === 6) {
+        if (s.grid[sty2][stx2] === 6 && !sh.fromHelper) {
           s.explode(stx2 * T + 8, sty2 * T + 8, 42, false);
           s.shots.splice(si, 1); continue;
         }
@@ -1109,8 +1200,8 @@
         mob.x = mv.x; mob.y = mv.y; mob.vx = mv.vx; mob.vy = mv.vy;
         mob.dir = mob.vx >= 0 ? 1 : -1;
 
-        // Hero or clone stomp / god-mode smash!
-        var bodiesM = [p].concat(s.clones);
+        // Hero, clone, or helper stomp / god-mode smash!
+        var bodiesM = [p].concat(s.clones, s.helpers || []);
         for (var bm = 0; bm < bodiesM.length; bm++) {
           var mbBody = bodiesM[bm];
           var mw = mbBody.w || p.w, mh = mbBody.h || p.h;
@@ -1129,8 +1220,8 @@
       }
     }
 
-    // Items & coins (hero OR any clone can grab them for you!)
-    var allBodies = [p].concat(s.clones);
+    // Items & coins (hero, clones, or helpers can grab them for you!)
+    var allBodies = [p].concat(s.clones, s.helpers || []);
     for (var ii = s.items.length - 1; ii >= 0; ii--) {
       var it = s.items[ii];
       it.age += dt;
@@ -1529,6 +1620,14 @@
         ctx.fillStyle = '#40ff90'; ctx.fillRect(Math.round(cl.x), Math.round(cl.y), 12, 15);
       }
     });
+    if (s.helpers && G.helpers && G.helpers.drawBuddy) {
+      s.helpers.forEach(function (h) {
+        G.helpers.drawBuddy(ctx, h.x, h.y, h.idx, {
+          w: h.w, h: h.h, t: s.t, flipX: h.dir < 0, slashT: h.slashT, jet: h.jetFx > 0,
+          pose: !h.onGround ? '.jump' : (Math.abs(h.vx) > 8 ? '.walk' : '.stand')
+        });
+      });
+    }
 
     // Player
     var p = s.p, sc = SIZES[s.sizeIdx];

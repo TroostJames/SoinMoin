@@ -48,6 +48,7 @@
       this.exitPipe = data.exitPipe || null;
       this.map = new G.TileMap(data.map.slice());
       this.entities = [];
+      this.helpers = [];
       this.timers = [];
       this.pipes = [];
       this.onPipe = null;
@@ -763,6 +764,10 @@
         }
         this.entities = this.entities.filter(function (e) { return !e.remove; });
 
+        if (G.helpers && G.helpers.updateLevelHelpers && this.state === 'play' && !this.warping) {
+          G.util.safe('helpers.update', G.helpers.updateLevelHelpers, G.helpers, [this, dt]);
+        }
+
         for (var k = this.timers.length - 1; k >= 0; k--) {
           var tm = this.timers[k];
           tm.t -= dt;
@@ -834,6 +839,10 @@
       list.sort(function (a, b) { return a.z - b.z; });
       for (var i = 0; i < list.length; i++) {
         G.util.safe('draw ' + list[i].type, list[i].draw, list[i], [ctx, cam]);
+      }
+
+      if (G.helpers && G.helpers.drawLevelHelpers) {
+        G.util.safe('helpers.draw', G.helpers.drawLevelHelpers, G.helpers, [this, ctx, cam]);
       }
 
       if (G.debug.hitboxes) {

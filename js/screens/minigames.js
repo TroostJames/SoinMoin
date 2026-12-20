@@ -326,6 +326,31 @@
         return;
       }
       if (st.def.update) st.def.update(st, dt);
+      if (!st.over && G.helpers && G.helpers.activeCount) {
+        var mWant = G.helpers.activeCount();
+        if (!st.helpers) st.helpers = [];
+        while (st.helpers.length < mWant) {
+          var mi0 = st.helpers.length;
+          st.helpers.push({ idx: mi0, x: 24 + mi0 * 18, y: 36, cd: 2.2 + mi0 * 0.65 });
+        }
+        if (st.helpers.length > mWant) st.helpers.length = mWant;
+        for (var mh = 0; mh < st.helpers.length; mh++) {
+          var h = st.helpers[mh];
+          var ang = st.t * 1.6 + (mh * Math.PI * 2) / Math.max(1, mWant);
+          var tx = (mh % 2 === 0 ? 22 : W - 22) + Math.cos(ang) * 10;
+          var ty = 42 + Math.floor(mh / 2) * 26 + Math.sin(ang * 1.4) * 8;
+          h.x += (tx - h.x) * Math.min(1, dt * 4);
+          h.y += (ty - h.y) * Math.min(1, dt * 4);
+          h.cd -= dt;
+          if (h.cd <= 0) {
+            h.cd = 2.6 + (mh % 2) * 0.5;
+            if (st.addScore) st.addScore(1);
+            else st.score = (st.score || 0) + 1;
+            if (st.burst) st.burst(h.x, h.y, 4, [G.helpers.colors[mh % 4], '#ffe840'], 50);
+            if (st.popup) st.popup(h.x, h.y - 10, '+1', G.helpers.colors[mh % 4]);
+          }
+        }
+      }
     },
 
     draw: function (ctx) {
@@ -335,6 +360,12 @@
       ctx.save();
       if (st.shake > 0.2) ctx.translate(Math.round((Math.random() * 2 - 1) * st.shake), Math.round((Math.random() * 2 - 1) * st.shake));
       if (st.def.draw) st.def.draw(st, ctx);
+      if (st.helpers && G.helpers && G.helpers.drawBuddy) {
+        for (var dmh = 0; dmh < st.helpers.length; dmh++) {
+          var dh = st.helpers[dmh];
+          G.helpers.drawBuddy(ctx, dh.x - 6, dh.y - 8, dh.idx, { t: st.t, hover: true, pose: '.jump' });
+        }
+      }
       drawFx(st, ctx);
 
       // Compact arcade top bar

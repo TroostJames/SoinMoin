@@ -533,6 +533,81 @@
       st.boss.shownHp = st.boss.hp;
       st.fightT += dt;
       updatePlayer(st, dt);
+      if (!st.over && G.helpers && G.helpers.activeCount) {
+        var bWant = G.helpers.activeCount();
+        if (!st.helpers) st.helpers = [];
+        while (st.helpers.length < bWant) {
+          var bi0 = st.helpers.length;
+          st.helpers.push({
+            idx: bi0,
+            x: clamp(st.p.x + (bi0 % 2 === 0 ? -20 : 20) * (1 + Math.floor(bi0 / 2) * 0.5), 14, W - 14),
+            y: Math.max(46, st.p.y - 18 - (bi0 % 2) * 14),
+            dir: st.p.dir,
+            shotCd: 0.75 + bi0 * 0.25,
+            slashT: 0,
+            bolts: []
+          });
+        }
+        if (st.helpers.length > bWant) st.helpers.length = bWant;
+        for (var bh = 0; bh < st.helpers.length; bh++) {
+          var h = st.helpers[bh];
+          if (h.slashT > 0) h.slashT -= dt;
+          h.shotCd -= dt;
+          // Chase heart pickup if present, otherwise orbit protectively near player/boss
+          var htx, hty;
+          if (st.pickups.length > 0) {
+            htx = st.pickups[0].x;
+            hty = st.pickups[0].y;
+          } else {
+            var side = bh % 2 === 0 ? -1 : 1;
+            htx = clamp(st.p.x + side * (22 + Math.floor(bh / 2) * 16) + Math.sin(st.t * 2.5 + bh) * 10, 14, W - 14);
+            hty = clamp(st.p.y - 24 - Math.cos(st.t * 3 + bh) * 12, 46, FLOOR_Y - 10);
+          }
+          h.x += (htx - h.x) * Math.min(1, dt * 5.2);
+          h.y += (hty - h.y) * Math.min(1, dt * 5.2);
+          h.dir = st.boss.x >= h.x ? 1 : -1;
+
+          // Grab heart pickups for player!
+          for (var pm = st.pickups.length - 1; pm >= 0; pm--) {
+            var pk = st.pickups[pm];
+            if (Math.abs(pk.x - h.x) < 16 && Math.abs(pk.y - h.y) < 16) {
+              st.p.hp = Math.min(st.p.maxHp, st.p.hp + 2);
+              sfx('oneup'); st.popup(pk.x, pk.y - 10, '+2 HP!', '#40ff90');
+              st.burst(pk.x, pk.y, 10, ['#ff4888', '#ffe840']);
+              st.pickups.splice(pm, 1);
+            }
+          }
+
+          // Fire homing plasma bolt at boss!
+          if (h.shotCd <= 0 && !st.over && !st.won) {
+            h.shotCd = 1.25 + (bh % 2) * 0.22;
+            h.slashT = 0.16;
+            h.bolts.push({
+              x: h.x + h.dir * 6,
+              y: h.y - 6,
+              col: G.helpers.colors[bh % G.helpers.colors.length],
+              life: 2.0
+            });
+          }
+
+          for (var bi2 = h.bolts.length - 1; bi2 >= 0; bi2--) {
+            var bt = h.bolts[bi2];
+            bt.life -= dt;
+            var tbx = st.boss.x, tby = st.boss.y - st.boss.h / 2;
+            var ddx = tbx - bt.x, ddy = tby - bt.y;
+            var dd = Math.hypot(ddx, ddy) || 1;
+            bt.x += (ddx / dd) * 200 * dt;
+            bt.y += (ddy / dd) * 200 * dt;
+            if (dd < Math.max(14, st.boss.w * 0.42)) {
+              st.damageBoss(1, 'AI!', bt.col);
+              st.burst(bt.x, bt.y, 6, [bt.col, '#fff'], 75);
+              h.bolts.splice(bi2, 1);
+            } else if (bt.life <= 0) {
+              h.bolts.splice(bi2, 1);
+            }
+          }
+        }
+      }
       if (st.def.update && !st.over) st.def.update(st, dt);
     },
 
@@ -583,6 +658,20 @@
       }
 
       drawPlayer(st, ctx);
+      if (st.helpers && G.helpers && G.helpers.drawBuddy) {
+        for (var dhi = 0; dhi < st.helpers.length; dhi++) {
+          var dh = st.helpers[dhi];
+          G.helpers.drawBuddy(ctx, dh.x - 6, dh.y - 15, dh.idx, {
+            t: st.t, flipX: dh.dir < 0, hover: true, slashT: dh.slashT, pose: '.jump'
+          });
+          for (var dbi = 0; dbi < dh.bolts.length; dbi++) {
+            var dbt = dh.bolts[dbi];
+            ctx.fillStyle = dbt.col;
+            ctx.beginPath(); ctx.arc(Math.round(dbt.x), Math.round(dbt.y), 4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(dbt.x - 1), Math.round(dbt.y - 1), 2, 2);
+          }
+        }
+      }
 
       // FX
       for (var pi = 0; pi < st.parts.length; pi++) {
