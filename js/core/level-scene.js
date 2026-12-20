@@ -252,9 +252,24 @@
       if (d.item) {
         this.map.set(tx, ty, 'U');
         this.map.addBump(tx, ty);
-        var kind = (Math.random() < (G.CONFIG.ONE_UP_CHANCE || 0)) ? 'oneup' : d.item;
-        G.audio.sfx('powerup_appear');
-        this.spawn('mushroom', { x: tx * T, y: ty * T, kind: kind, fromBlock: true });
+        if (Math.random() < (G.CONFIG.COIN_BLOCK_CHANCE || 0)) {
+          var gotOneUp = G.game.addCoin ? G.game.addCoin(1) : false;
+          G.audio.sfx(gotOneUp ? 'oneup' : 'coin');
+          this.spawn('coin', { x: tx * T + 3, y: ty * T - 6, pop: true });
+          this.spawn('popup', {
+            x: tx * T + T / 2,
+            y: ty * T - 10,
+            text: gotOneUp ? '100! 1UP' : '+1',
+            color: '#ffe840',
+            altColor: gotOneUp ? '#ff4848' : '#fcfcfc',
+            vy: -44,
+            life: gotOneUp ? 1.0 : 0.45
+          });
+        } else {
+          var kind = (Math.random() < (G.CONFIG.ONE_UP_CHANCE || 0)) ? 'oneup' : d.item;
+          G.audio.sfx('powerup_appear');
+          this.spawn('mushroom', { x: tx * T, y: ty * T, kind: kind, fromBlock: true });
+        }
       } else if (d.breakable && G.game.big) {
         this.breakTile(tx, ty);
       } else {

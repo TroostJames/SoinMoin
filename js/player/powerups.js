@@ -150,8 +150,20 @@
       this.z = 2;
       this.baseY = null;
       this.phase = ((props && props.x) || 0) * 0.08;
+      this.pop = !!(props && props.pop);
+      if (this.pop) {
+        this.vy = -210;
+        this.z = 12;
+        this.alwaysActive = true;
+      }
     }
     update(dt) {
+      if (this.pop) {
+        this.y += this.vy * dt;
+        this.vy += 560 * dt;
+        if (this.age > 0.55) this.remove = true;
+        return;
+      }
       if (this.baseY === null) this.baseY = this.y;
       this.y = this.baseY + Math.sin(this.age * 4.5 + this.phase) * 2;
       var p = G.level && G.level.player;
@@ -172,7 +184,7 @@
       }
     }
     draw(ctx, cam) {
-      var frame = G.sprites.frameAt('coin', this.age + this.phase * 0.25, 8);
+      var frame = G.sprites.frameAt('coin', this.age + this.phase * 0.25, this.pop ? 18 : 8);
       if (this.drawSprite(ctx, cam, 'coin', { frame: frame })) return;
       ctx.fillStyle = '#000'; ctx.fillRect(Math.round(this.x) - cam.ox, Math.round(this.y) - cam.oy, this.w, this.h);
       ctx.fillStyle = '#ffe840'; ctx.fillRect(Math.round(this.x) - cam.ox + 1, Math.round(this.y) - cam.oy + 1, this.w - 2, this.h - 2);

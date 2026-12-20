@@ -91,7 +91,16 @@
     { id: 'laser',      label: 'LSR', spr: 'mush.laser',      col: '#a858ff' },
     { id: 'starmush',   label: 'STR', spr: 'mush.starmush',   col: '#ffe840' },
     { id: 'speedmush',  label: 'SPD', spr: 'mush.speedmush',  col: '#fff040' },
-    { id: 'clone',      label: '+ME', spr: 'soin.stand',      col: '#40ff90' }
+    { id: 'clone',      label: '+ME', spr: 'soin.stand',      col: '#40ff90' },
+    { id: 'flag',       label: 'FLG', spr: 'goal',            col: '#ffe840' }
+  ];
+
+  var FLAG_STYLES = [
+    { id: 'star',    name: 'STAR FLAG',    col: '#e02828', trim: '#ffe840' },
+    { id: 'rainbow', name: 'RAINBOW FLAG', col: '#ff48b8', trim: '#40f0ff' },
+    { id: 'checker', name: 'FINISH FLAG',  col: '#fcfcfc', trim: '#000000' },
+    { id: 'neon',    name: 'NEON FLAG',    col: '#40f0ff', trim: '#ff38c8' },
+    { id: 'crown',   name: 'ROYAL FLAG',   col: '#9028e8', trim: '#ffe840' }
   ];
 
   var FX_ITEMS = [
@@ -160,6 +169,7 @@
     var g = makeEmptyGrid();
     s.mobs = [];
     s.items = [];
+    s.flags = [];
     s.shots = [];
     s.meteors = [];
     s.vortexes = [];
@@ -216,6 +226,11 @@
       s.spawnPop(W / 2, 70, 'SKY CANVAS!', '#40f0ff', '#fff');
     }
     s.grid = g;
+    if (name === 'playgrd') {
+      s.spawnFlag(14 * T + 8, 12 * T, 1);
+    } else if (name === 'tower') {
+      s.spawnFlag(8 * T, 4 * T, 0);
+    }
     s.p.x = 32; s.p.y = 10 * T; s.p.vx = 0; s.p.vy = 0;
   }
 
@@ -260,6 +275,7 @@
       clones: [],
       mobs: [],
       items: [],
+      flags: [],
       shots: [],
       parts: [],
       pops: [],
@@ -306,7 +322,49 @@
         s.burst(x, y, 6, [def.col, '#fff'], 60, 80);
       },
 
+      spawnFlag: function (x, y, style) {
+        // If tapping near an existing flag, cycle its cool design instead of stacking!
+        if (style == null) {
+          for (var i = 0; i < s.flags.length; i++) {
+            var ef = s.flags[i];
+            if (Math.abs(x - ef.x) < 14 && y >= ef.baseY - ef.h - 14 && y <= ef.baseY + 8) {
+              ef.style = (ef.style + 1) % FLAG_STYLES.length;
+              s.burst(ef.x + 12, ef.baseY - ef.h + 12, 12, [FLAG_STYLES[ef.style].col, '#ffe840', '#fff'], 80, 60);
+              s.spawnPop(ef.x, ef.baseY - ef.h - 8, FLAG_STYLES[ef.style].name, FLAG_STYLES[ef.style].trim, '#fff');
+              sfx('select');
+              return ef;
+            }
+          }
+        }
+        if (s.flags.length >= 10) s.flags.shift();
+        var tx = clamp(Math.floor(x / T), 0, COLS - 1);
+        var ty = clamp(Math.floor(y / T), 0, ROWS - 1);
+        var baseY = Math.min(H - 16, Math.round(y));
+        for (var rr = ty; rr < ROWS; rr++) {
+          if (s.solidAt(tx, rr)) { baseY = rr * T; break; }
+        }
+        var fl = {
+          x: clamp(Math.round(x), 12, W - 26),
+          baseY: baseY,
+          h: 64,
+          style: style != null ? (style % FLAG_STYLES.length) : (s.flags.length % FLAG_STYLES.length),
+          raise: 1,
+          cd: 0,
+          celeb: 0
+        };
+        s.flags.push(fl);
+        s.burst(fl.x, fl.baseY - 24, 14, ['#ffe840', FLAG_STYLES[fl.style].col, '#fff'], 95, 80);
+        s.spawnRing(fl.x, fl.baseY - fl.h, 24, '#ffe840');
+        s.spawnPop(fl.x, fl.baseY - fl.h - 8, FLAG_STYLES[fl.style].name, '#ffe840', '#fff');
+        sfx('checkpoint');
+        return fl;
+      },
+
       spawnItem: function (id, x, y) {
+        if (id === 'flag') {
+          s.spawnFlag(x, y);
+          return;
+        }
         if (id === 'clone') {
           if (s.clones.length >= 12) s.clones.shift();
           s.clones.push({
@@ -658,6 +716,12 @@
   // ---------- Sandbox Toolbar Drawing & Hit Testing ----------
   function barHeight(s) { return s.barOpen ? 40 : 19; }
 
+  function subMetrics(count) {
+    var gap = 1;
+    var w = Math.floor((W - 4 - (count - 1) * gap) / count);
+    return { w: w, gap: gap, x0: Math.round((W - (count * w + (count - 1) * gap)) / 2) };
+  }
+
   function getSubItems(s) {
     if (s.tab === 'blk') return BLOCK_ITEMS;
     if (s.tab === 'spn') return MOB_ITEMS;
@@ -744,9 +808,10 @@
 
     var list = getSubItems(s);
     if (!list) return true;
-    var sw = 27, sgap = 1, sx = 2;
+    var m = subMetrics(list.length);
+    var sx = m.x0;
     for (var j = 0; j < list.length; j++) {
-      if (pt.x >= sx && pt.x <= sx + sw) {
+      if (pt.x >= sx && pt.x <= sx + m.w) {
         var item = list[j];
         if (s.tab === 'blk') { s.blkIdx = j; sfx('select'); }
         else if (s.tab === 'spn') { s.mobIdx = j; sfx('select'); }
@@ -754,9 +819,9 @@
         else if (s.tab === 'fx')  { s.fxIdx = j; sfx('select'); }
         else if (s.tab === 'clr') {
           if (item.id === 'exit') { sfx('select'); G.scenes.go('title'); }
-          else if (item.id === 'clrmob') { s.mobs = []; s.items = []; s.clones = []; s.burst(W / 2, H / 2, 18, RAINBOW, 130, 80); sfx('boom'); }
+          else if (item.id === 'clrmob') { s.mobs = []; s.items = []; s.clones = []; s.flags = []; s.burst(W / 2, H / 2, 18, RAINBOW, 130, 80); sfx('boom'); }
           else if (item.id === 'save') {
-            try { localStorage.setItem(SAVE_KEY, JSON.stringify({ grid: s.grid, themeIdx: s.themeIdx })); s.spawnPop(W / 2, 62, 'SAVED!', '#60f0ff', '#fff'); sfx('confirm'); }
+            try { localStorage.setItem(SAVE_KEY, JSON.stringify({ grid: s.grid, themeIdx: s.themeIdx, flags: s.flags })); s.spawnPop(W / 2, 62, 'SAVED!', '#60f0ff', '#fff'); sfx('confirm'); }
             catch (e) { sfx('hurt'); }
           } else if (item.id === 'load') {
             try {
@@ -764,6 +829,7 @@
               if (raw && Array.isArray(raw.grid) && raw.grid.length === ROWS) {
                 s.grid = raw.grid;
                 if (typeof raw.themeIdx === 'number') s.themeIdx = raw.themeIdx % THEMES.length;
+                s.flags = Array.isArray(raw.flags) ? raw.flags : [];
                 s.spawnPop(W / 2, 62, 'LOADED!', '#a888ff', '#fff');
                 sfx('confirm');
               } else { sfx('hurt'); }
@@ -775,7 +841,7 @@
         }
         return true;
       }
-      sx += sw + sgap;
+      sx += m.w + m.gap;
     }
     return true;
   }
@@ -798,10 +864,11 @@
       s.spawnMob(MOB_ITEMS[s.mobIdx].id, pt.x, pt.y);
       sfx('stomp');
     } else if (s.tab === 'pwr') {
-      if (isDrag && PWR_ITEMS[s.pwrIdx].id !== 'coin') return;
-      s.spawnItem(PWR_ITEMS[s.pwrIdx].id, pt.x, pt.y);
-      if (PWR_ITEMS[s.pwrIdx].id === 'coin') sfx('coin');
-      else if (PWR_ITEMS[s.pwrIdx].id !== 'clone') sfx('powerup_appear');
+      var pid = PWR_ITEMS[s.pwrIdx].id;
+      if (isDrag && pid !== 'coin') return;
+      s.spawnItem(pid, pt.x, pt.y);
+      if (pid === 'coin') sfx('coin');
+      else if (pid !== 'clone' && pid !== 'flag') sfx('powerup_appear');
     } else if (s.tab === 'fx') {
       var fx = FX_ITEMS[s.fxIdx];
       if (isDrag && fx.id !== 'firewk' && fx.id !== 'confti') return;
@@ -1020,6 +1087,41 @@
       }
     }
 
+    // Goal Flags! Touching raises the pennant & launches a celebration without ending the sandbox!
+    for (var fi = 0; fi < s.flags.length; fi++) {
+      var fl = s.flags[fi];
+      if (fl.cd > 0) fl.cd -= dt;
+      if (fl.celeb > 0) {
+        fl.celeb -= dt;
+        fl.raise = Math.min(1, fl.raise + dt * 1.4);
+        if (Math.random() < dt * 14) {
+          s.burst(fl.x + rnd(-18, 22), fl.baseY - fl.h + rnd(-14, 18), 2, RAINBOW, 95, 70);
+        }
+      }
+      if (fl.cd <= 0) {
+        var hitFlag = overlap(p.x, p.y, p.w, p.h, fl.x - 5, fl.baseY - fl.h, 12, fl.h);
+        if (!hitFlag) {
+          for (var cfi = 0; cfi < s.clones.length; cfi++) {
+            var clf = s.clones[cfi];
+            if (overlap(clf.x, clf.y, 12, 15, fl.x - 5, fl.baseY - fl.h, 12, fl.h)) { hitFlag = true; break; }
+          }
+        }
+        if (hitFlag) {
+          fl.cd = 2.6;
+          fl.celeb = 1.6;
+          fl.raise = 0.08;
+          s.shake = Math.max(s.shake, 4);
+          sfx('confetti');
+          sfx('ring');
+          sfx('oneup');
+          s.spawnRing(fl.x, fl.baseY - fl.h, 48, '#ffe840');
+          s.spawnRing(fl.x, fl.baseY - fl.h / 2, 34, FLAG_STYLES[fl.style].col);
+          s.burst(fl.x + 8, fl.baseY - fl.h + 10, 32, RAINBOW, 150, 95);
+          s.spawnPop(W / 2, 66, 'GOAL! YOU WIN!', '#ffe840', '#ff48b8');
+        }
+      }
+    }
+
     // Particles, rings, bolts, popups
     for (var pi = s.parts.length - 1; pi >= 0; pi--) {
       var pt = s.parts[pi];
@@ -1182,16 +1284,17 @@
     var list = getSubItems(s);
     if (!list) return;
     var activeIdx = s.tab === 'blk' ? s.blkIdx : s.tab === 'spn' ? s.mobIdx : s.tab === 'pwr' ? s.pwrIdx : s.tab === 'fx' ? s.fxIdx : -1;
-    var sw = 27, sgap = 1, sx = 2;
+    var m = subMetrics(list.length);
+    var sx = m.x0;
     for (var j = 0; j < list.length; j++) {
       var it = list[j];
       var act = j === activeIdx;
       ctx.fillStyle = act ? '#ffe840' : it.col;
-      ctx.fillRect(sx, 22, sw, 15);
+      ctx.fillRect(sx, 22, m.w, 15);
       ctx.fillStyle = act ? '#382068' : '#101830';
-      ctx.fillRect(sx + 1, 23, sw - 2, 13);
-      G.text(ctx, it.label, sx + sw / 2, 26, act ? '#ffe840' : '#fff', { align: 'center' });
-      sx += sw + sgap;
+      ctx.fillRect(sx + 1, 23, m.w - 2, 13);
+      G.text(ctx, it.label, sx + m.w / 2, 26, act ? '#ffe840' : '#fff', { align: 'center' });
+      sx += m.w + m.gap;
     }
   }
 
@@ -1206,6 +1309,60 @@
         if (s.grid[r][c]) drawTile(s, ctx, s.grid[r][c], c * T, r * T);
       }
     }
+
+    // Draw custom Goal Flags!
+    s.flags.forEach(function (fl) {
+      var topY = fl.baseY - fl.h;
+      var st = FLAG_STYLES[fl.style] || FLAG_STYLES[0];
+      // Base pedestal block
+      ctx.fillStyle = '#000'; ctx.fillRect(fl.x - 6, fl.baseY - 6, 14, 6);
+      ctx.fillStyle = '#b85c18'; ctx.fillRect(fl.x - 5, fl.baseY - 5, 12, 4);
+      ctx.fillStyle = '#ffe840'; ctx.fillRect(fl.x - 5, fl.baseY - 5, 12, 1);
+      // Pole with shiny highlight
+      ctx.fillStyle = '#000'; ctx.fillRect(fl.x - 1, topY, 4, fl.h - 5);
+      ctx.fillStyle = '#e8f0ff'; ctx.fillRect(fl.x, topY + 1, 1, fl.h - 6);
+      ctx.fillStyle = '#ffe840'; ctx.fillRect(fl.x + 1, topY + 1, 1, fl.h - 6);
+      // Glowing golden ball finial on top
+      var pulse = Math.floor(s.t * 8) % 2 === 0;
+      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(fl.x + 1, topY - 1, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = pulse ? '#ffe840' : '#fcfcfc'; ctx.beginPath(); ctx.arc(fl.x + 1, topY - 1, 3.2, 0, Math.PI * 2); ctx.fill();
+      // Animated waving pennant!
+      var flagY = Math.round(topY + 4 + (1 - fl.raise) * (fl.h - 26));
+      var fw = 22, fh = 14;
+      for (var px = 0; px < fw; px++) {
+        var wave = Math.round(Math.sin(s.t * 10 - px * 0.45) * 1.4);
+        var sliceH = Math.max(2, Math.round(fh - (st.id === 'star' || st.id === 'neon' ? px * 0.25 : 0)));
+        var sy = flagY + wave + Math.floor((fh - sliceH) / 2);
+        var col = st.col;
+        if (st.id === 'rainbow') {
+          col = RAINBOW[(Math.floor(s.t * 7) + Math.floor(px / 3)) % RAINBOW.length];
+        } else if (st.id === 'checker') {
+          col = ((Math.floor(px / 4) + 0) % 2 === 0) ? '#fcfcfc' : '#181820';
+          ctx.fillStyle = '#000'; ctx.fillRect(fl.x + 3 + px, sy - 1, 1, sliceH + 2);
+          ctx.fillStyle = col; ctx.fillRect(fl.x + 3 + px, sy, 1, Math.floor(sliceH / 2));
+          ctx.fillStyle = col === '#fcfcfc' ? '#181820' : '#fcfcfc';
+          ctx.fillRect(fl.x + 3 + px, sy + Math.floor(sliceH / 2), 1, Math.ceil(sliceH / 2));
+          continue;
+        } else if (st.id === 'neon') {
+          col = px < 11 ? '#40f0ff' : '#ff38c8';
+        }
+        ctx.fillStyle = '#000'; ctx.fillRect(fl.x + 3 + px, sy - 1, 1, sliceH + 2);
+        ctx.fillStyle = col; ctx.fillRect(fl.x + 3 + px, sy, 1, sliceH);
+      }
+      // Emblem on pennant (star or crown!)
+      var wy = flagY + Math.round(Math.sin(s.t * 10 - 3) * 1.4);
+      if (st.id === 'star') {
+        ctx.fillStyle = '#ffe840';
+        ctx.fillRect(fl.x + 9, wy + 4, 3, 5);
+        ctx.fillRect(fl.x + 7, wy + 5, 7, 2);
+      } else if (st.id === 'crown') {
+        ctx.fillStyle = '#ffe840';
+        ctx.fillRect(fl.x + 7, wy + 6, 8, 4);
+        ctx.fillRect(fl.x + 7, wy + 3, 2, 3);
+        ctx.fillRect(fl.x + 10, wy + 3, 2, 3);
+        ctx.fillRect(fl.x + 13, wy + 3, 2, 3);
+      }
+    });
 
     // Vortex swirls
     s.vortexes.forEach(function (vx) {
