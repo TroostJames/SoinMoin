@@ -17,12 +17,13 @@
     { id: 4, label: 'VENUS',   color: '#ffe048', bg: '#684010' },
     { id: 5, label: 'OCEAN',   color: '#40f0ff', bg: '#0c4868' }
   ];
-  var TAB_W = 48, TAB_H = 12, TAB_GAP = 2;
+  var TAB_W = 48, TAB_H = 11, TAB_GAP = 2;
   var TAB_X0 = Math.round((G.W - (WORLDS.length * TAB_W + (WORLDS.length - 1) * TAB_GAP)) / 2);
-  var TAB_Y = 160;
-  var CRAZY_X = 56, CRAZY_Y = 176, CRAZY_W = 144, CRAZY_H = 12;
-  var MINI_X = 56, MINI_Y = 192, MINI_W = 144, MINI_H = 12;
-  var BOSS_X = 56, BOSS_Y = 208, BOSS_W = 144, BOSS_H = 12;
+  var TAB_Y = 157;
+  var CRAZY_X = 56, CRAZY_Y = 171, CRAZY_W = 144, CRAZY_H = 11;
+  var MINI_X = 56, MINI_Y = 184, MINI_W = 144, MINI_H = 11;
+  var BOSS_X = 56, BOSS_Y = 197, BOSS_W = 144, BOSS_H = 11;
+  var MOD_X = 56, MOD_Y = 210, MOD_W = 144, MOD_H = 11;
   var RAINBOW = ['#ff3868', '#ff9820', '#ffe838', '#40f080', '#38d8ff', '#a858ff'];
 
   function drawHeroBox(ctx, i, x, y) {
@@ -79,11 +80,19 @@
           return;
         }
         // Tap/click the BOSS ARENA button right under Mini Games!
-        if (pt.y >= BOSS_Y - 1 && pt.y <= BOSS_Y + BOSS_H + 2 && pt.x >= BOSS_X - 4 && pt.x <= BOSS_X + BOSS_W + 4) {
+        if (pt.y >= BOSS_Y - 1 && pt.y <= BOSS_Y + BOSS_H + 1 && pt.x >= BOSS_X - 4 && pt.x <= BOSS_X + BOSS_W + 4) {
           if (G.audio && G.audio.unlock) G.audio.unlock();
           G.audio.sfx('roar');
           G.game.hero = HEROES[self.sel];
           G.scenes.go('bosses');
+          return;
+        }
+        // Tap/click the locked MOD SANDBOX button right under Boss Arena!
+        if (pt.y >= MOD_Y - 1 && pt.y <= MOD_Y + MOD_H + 2 && pt.x >= MOD_X - 4 && pt.x <= MOD_X + MOD_W + 4) {
+          if (G.audio && G.audio.unlock) G.audio.unlock();
+          G.audio.sfx('confirm');
+          G.game.hero = HEROES[self.sel];
+          G.scenes.go('sandbox');
           return;
         }
         // Click/tap a world tab
@@ -119,7 +128,8 @@
       this.t += dt;
       if (G.input.pressed('left') || G.input.pressed('right')) { this.sel = 1 - this.sel; G.audio.sfx('select'); }
       if (G.input.pressed('down') || G.input.pressed('power')) {
-        if (this.focus === 'boss') { this.focus = 'world'; this.worldIdx = 0; }
+        if (this.focus === 'sandbox') { this.focus = 'world'; this.worldIdx = 0; }
+        else if (this.focus === 'boss') this.focus = 'sandbox';
         else if (this.focus === 'mini') this.focus = 'boss';
         else if (this.focus === 'crazy') this.focus = 'mini';
         else if (this.worldIdx === WORLDS.length - 1) this.focus = 'crazy';
@@ -127,10 +137,11 @@
         G.audio.sfx('select');
       }
       if (G.input.pressed('up')) {
-        if (this.focus === 'boss') this.focus = 'mini';
+        if (this.focus === 'sandbox') this.focus = 'boss';
+        else if (this.focus === 'boss') this.focus = 'mini';
         else if (this.focus === 'mini') this.focus = 'crazy';
         else if (this.focus === 'crazy') { this.focus = 'world'; this.worldIdx = WORLDS.length - 1; }
-        else if (this.worldIdx === 0) this.focus = 'boss';
+        else if (this.worldIdx === 0) this.focus = 'sandbox';
         else this.worldIdx--;
         G.audio.sfx('select');
       }
@@ -145,6 +156,9 @@
         } else if (this.focus === 'boss') {
           G.game.hero = HEROES[this.sel];
           G.scenes.go('bosses');
+        } else if (this.focus === 'sandbox') {
+          G.game.hero = HEROES[this.sel];
+          G.scenes.go('sandbox');
         } else {
           G.game.newGame(HEROES[this.sel], WORLDS[this.worldIdx].id);
         }
@@ -176,6 +190,17 @@
         for (var bi = 0; bi < 24; bi++) {
           ctx.fillStyle = bi % 2 ? '#ffe840' : '#ff5820';
           ctx.fillRect((bi * 53 + Math.round(this.t * 14)) % G.W, (G.H - ((bi * 29 + Math.round(this.t * 32)) % G.H)), 2, 2);
+        }
+      } else if (this.focus === 'sandbox') {
+        var sg = ctx.createLinearGradient(0, 0, 0, G.H);
+        sg.addColorStop(0, '#041c18'); sg.addColorStop(0.6, '#0c3c48'); sg.addColorStop(1, '#146048');
+        ctx.fillStyle = sg; ctx.fillRect(0, 0, G.W, G.H);
+        ctx.fillStyle = 'rgba(64, 255, 160, 0.12)';
+        for (var gx = 0; gx < G.W; gx += 16) ctx.fillRect(gx, 0, 1, G.H);
+        for (var gy = 0; gy < G.H; gy += 16) ctx.fillRect(0, gy, G.W, 1);
+        for (var si2 = 0; si2 < 24; si2++) {
+          ctx.fillStyle = RAINBOW[(si2 + Math.floor(this.t * 6)) % RAINBOW.length];
+          ctx.fillRect((si2 * 47 + Math.round(this.t * 10)) % G.W, (si2 * 31) % 180, 2, 2);
         }
       } else if (w.id === 2) {
         ctx.fillStyle = '#080c28'; ctx.fillRect(0, 0, G.W, G.H);
@@ -254,7 +279,7 @@
       }
 
       // World selector bar
-      G.text(ctx, 'START WORLD', G.W / 2, 150, '#f8d830', { align: 'center', shadow: '#000' });
+      G.text(ctx, 'START WORLD', G.W / 2, 148, '#f8d830', { align: 'center', shadow: '#000' });
       for (var wi = 0; wi < WORLDS.length; wi++) {
         var wd = WORLDS[wi];
         var tx = TAB_X0 + wi * (TAB_W + TAB_GAP);
@@ -263,7 +288,7 @@
         ctx.fillRect(tx - 1, TAB_Y - 1, TAB_W + 2, TAB_H + 2);
         ctx.fillStyle = active ? wd.bg : '#1c1c28';
         ctx.fillRect(tx, TAB_Y, TAB_W, TAB_H);
-        G.text(ctx, wd.label, tx + TAB_W / 2, TAB_Y + 3, active ? '#fff' : '#909098', { align: 'center', shadow: '#000' });
+        G.text(ctx, wd.label, tx + TAB_W / 2, TAB_Y + 2, active ? '#fff' : '#909098', { align: 'center', shadow: '#000' });
       }
 
       // Glowing rainbow CRAZY LAND button!
@@ -273,7 +298,7 @@
       ctx.fillRect(CRAZY_X - 2, CRAZY_Y - 1, CRAZY_W + 4, CRAZY_H + 2);
       ctx.fillStyle = czOn ? '#601090' : '#240840';
       ctx.fillRect(CRAZY_X, CRAZY_Y, CRAZY_W, CRAZY_H);
-      G.text(ctx, '* CRAZY LAND! *', G.W / 2, CRAZY_Y + 3, czOn ? '#ffe840' : rCol, { align: 'center', shadow: '#000' });
+      G.text(ctx, '* CRAZY LAND! *', G.W / 2, CRAZY_Y + 2, czOn ? '#ffe840' : rCol, { align: 'center', shadow: '#000' });
 
       // MINI GAMES button right under Crazy Land!
       var mnOn = this.focus === 'mini';
@@ -281,7 +306,7 @@
       ctx.fillRect(MINI_X - 2, MINI_Y - 1, MINI_W + 4, MINI_H + 2);
       ctx.fillStyle = mnOn ? '#104090' : '#0c1c44';
       ctx.fillRect(MINI_X, MINI_Y, MINI_W, MINI_H);
-      G.text(ctx, '* MINI GAMES *', G.W / 2, MINI_Y + 3, mnOn ? '#ffe840' : '#80f8ff', { align: 'center', shadow: '#000' });
+      G.text(ctx, '* MINI GAMES *', G.W / 2, MINI_Y + 2, mnOn ? '#ffe840' : '#80f8ff', { align: 'center', shadow: '#000' });
 
       // BOSS ARENA button right under Mini Games!
       var bsOn = this.focus === 'boss';
@@ -289,10 +314,25 @@
       ctx.fillRect(BOSS_X - 2, BOSS_Y - 1, BOSS_W + 4, BOSS_H + 2);
       ctx.fillStyle = bsOn ? '#881018' : '#380810';
       ctx.fillRect(BOSS_X, BOSS_Y, BOSS_W, BOSS_H);
-      G.text(ctx, '* BOSS ARENA *', G.W / 2, BOSS_Y + 3, bsOn ? '#ffe840' : '#ff9860', { align: 'center', shadow: '#000' });
+      G.text(ctx, '* BOSS ARENA *', G.W / 2, BOSS_Y + 2, bsOn ? '#ffe840' : '#ff9860', { align: 'center', shadow: '#000' });
+
+      // MOD SANDBOX locked button right under Boss Arena!
+      var mdOn = this.focus === 'sandbox';
+      ctx.fillStyle = mdOn ? '#fff' : '#40ff90';
+      ctx.fillRect(MOD_X - 2, MOD_Y - 1, MOD_W + 4, MOD_H + 2);
+      ctx.fillStyle = mdOn ? '#145838' : '#082824';
+      ctx.fillRect(MOD_X, MOD_Y, MOD_W, MOD_H);
+      // Tiny golden padlock icon on left side of button
+      ctx.fillStyle = '#ffe840';
+      ctx.fillRect(MOD_X + 6, MOD_Y + 2, 4, 3);
+      ctx.fillStyle = '#082824';
+      ctx.fillRect(MOD_X + 7, MOD_Y + 3, 2, 2);
+      ctx.fillStyle = '#ffe840';
+      ctx.fillRect(MOD_X + 5, MOD_Y + 4, 6, 5);
+      G.text(ctx, 'MOD SANDBOX', G.W / 2 + 3, MOD_Y + 2, mdOn ? '#ffe840' : '#80ffb8', { align: 'center', shadow: '#000' });
 
       G.text(ctx, G.input.touch ? 'TAP A MODE TO PLAY!' : 'UP/DOWN=MODE  ENTER=START', G.W / 2 - 6, 229, '#fff', { align: 'center', shadow: '#000' });
-      G.text(ctx, 'V8', G.W - 5, G.H - 12, '#f8d830', { align: 'right', shadow: '#000' });
+      G.text(ctx, 'V9', G.W - 5, G.H - 11, '#f8d830', { align: 'right', shadow: '#000' });
     }
   });
 })();
