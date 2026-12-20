@@ -3,7 +3,7 @@
  * ----------
  * Password-locked MOD SANDBOX playground!
  * Entering from the title screen opens a secret keypad gate.
- * Typing "soign" or "moing" (case-insensitive) unlocks the full creative sandbox:
+ * Typing "soin" or "moin" (case-insensitive) unlocks the full creative sandbox:
  *   - Build & paint blocks, rainbow bricks, bounce pads, ? boxes, TNT, lava, ice
  *   - Spawn critters, bosses (Oh No Jr., King Oh No!), power-ups, coins & clone buddies
  *   - Trigger explosions, rainbow nukes, fireworks, meteors, lightning, tornados, rain & confetti
@@ -16,7 +16,7 @@
   var W = G.W, H = G.H, T = G.TILE;
   var COLS = 16, ROWS = 15;
   var SAVE_KEY = 'soinmoin.sandbox';
-  var PASSWORDS = { soign: true, moing: true };
+  var PASSWORDS = { soin: true, moin: true };
   var RAINBOW = ['#ff3868', '#ff9820', '#ffe838', '#40f080', '#38d8ff', '#a858ff'];
 
   // ---------- Lock Screen Keyboard Layout ----------
