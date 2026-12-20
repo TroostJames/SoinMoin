@@ -57,12 +57,35 @@
       if (this.sel < 0) this.sel = 0;
       this.worldIdx = 0;
       this.focus = 'world'; // 'world' | 'crazy' | 'mini'
+      this.confirmEarth = false;
+      this.confirmSel = 1; // 0 = YES, 1 = NO
       this.t = 0;
       var self = this;
+      this._confirmEarthChoice = function (yes) {
+        self.confirmEarth = false;
+        if (yes) {
+          if (G.audio && G.audio.unlock) G.audio.unlock();
+          G.audio.sfx('confirm');
+          self.worldIdx = 0;
+          self.focus = 'world';
+          G.game.newGame(HEROES[self.sel], 1);
+        } else {
+          if (G.audio && G.audio.unlock) G.audio.unlock();
+          G.audio.sfx('select');
+        }
+      };
       this._onPointer = function (e) {
         if (G.scenes.current !== self || G.scenes.currentName !== 'title') return;
         var pt = canvasPoint(e);
         if (!pt) return;
+        if (self.confirmEarth) {
+          // YES button: x 66..122, y 122..148; NO button: x 134..190, y 122..148
+          if (pt.y >= 118 && pt.y <= 152) {
+            if (pt.x >= 62 && pt.x <= 126) { self._confirmEarthChoice(true); return; }
+            if (pt.x >= 130 && pt.x <= 194) { self._confirmEarthChoice(false); return; }
+          }
+          return;
+        }
         // Tap/click the glowing CRAZY LAND button -> jump right in!
         if (pt.y >= CRAZY_Y - 2 && pt.y <= CRAZY_Y + CRAZY_H + 1 && pt.x >= CRAZY_X - 4 && pt.x <= CRAZY_X + CRAZY_W + 4) {
           if (G.audio && G.audio.unlock) G.audio.unlock();
@@ -103,7 +126,13 @@
               self.worldIdx = i;
               self.focus = 'world';
               if (G.audio && G.audio.unlock) G.audio.unlock();
-              G.audio.sfx('select');
+              if (WORLDS[i].id === 1) {
+                self.confirmEarth = true;
+                self.confirmSel = 1;
+                G.audio.sfx('pause');
+              } else {
+                G.audio.sfx('select');
+              }
               return;
             }
           }
@@ -126,6 +155,19 @@
     },
     update: function (dt) {
       this.t += dt;
+      if (this.confirmEarth) {
+        if (G.input.pressed('left') || G.input.pressed('right') ||
+            G.input.pressed('up') || G.input.pressed('down') ||
+            G.input.pressed('power')) {
+          this.confirmSel = 1 - this.confirmSel;
+          G.audio.sfx('select');
+          return;
+        }
+        if (G.input.pressed('jump') || G.input.pressed('sword') || G.input.pressed('start')) {
+          this._confirmEarthChoice(this.confirmSel === 0);
+        }
+        return;
+      }
       if (G.input.pressed('left') || G.input.pressed('right')) { this.sel = 1 - this.sel; G.audio.sfx('select'); }
       if (G.input.pressed('down') || G.input.pressed('power')) {
         if (this.focus === 'sandbox') { this.focus = 'world'; this.worldIdx = 0; }
@@ -146,20 +188,28 @@
         G.audio.sfx('select');
       }
       if (G.input.anyPressed()) {
-        G.audio.sfx(this.focus === 'boss' ? 'roar' : 'confirm');
         if (this.focus === 'crazy') {
+          G.audio.sfx('confirm');
           G.game.hero = HEROES[this.sel];
           G.scenes.go('crazyland');
         } else if (this.focus === 'mini') {
+          G.audio.sfx('confirm');
           G.game.hero = HEROES[this.sel];
           G.scenes.go('minigames');
         } else if (this.focus === 'boss') {
+          G.audio.sfx('roar');
           G.game.hero = HEROES[this.sel];
           G.scenes.go('bosses');
         } else if (this.focus === 'sandbox') {
+          G.audio.sfx('confirm');
           G.game.hero = HEROES[this.sel];
           G.scenes.go('sandbox');
+        } else if (WORLDS[this.worldIdx].id === 1) {
+          this.confirmEarth = true;
+          this.confirmSel = 1;
+          G.audio.sfx('pause');
         } else {
+          G.audio.sfx('confirm');
           G.game.newGame(HEROES[this.sel], WORLDS[this.worldIdx].id);
         }
       }
@@ -333,6 +383,28 @@
 
       G.text(ctx, G.input.touch ? 'TAP A MODE TO PLAY!' : 'UP/DOWN=MODE  ENTER=START', G.W / 2 - 6, 229, '#fff', { align: 'center', shadow: '#000' });
       G.text(ctx, 'V9', G.W - 5, G.H - 11, '#f8d830', { align: 'right', shadow: '#000' });
+
+      if (this.confirmEarth) {
+        ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, G.W, G.H);
+        ctx.fillStyle = '#000'; ctx.fillRect(46, 62, 164, 114);
+        ctx.fillStyle = '#f8d830'; ctx.fillRect(48, 64, 160, 110);
+        ctx.fillStyle = '#141830'; ctx.fillRect(50, 66, 156, 106);
+
+        G.text(ctx, 'EARTH', G.W / 2, 78, '#38c040', { align: 'center', scale: 2, shadow: '#000' });
+        G.text(ctx, 'ARE YOU SURE?', G.W / 2, 101, '#fff', { align: 'center', shadow: '#000' });
+
+        var yesOn = this.confirmSel === 0;
+        ctx.fillStyle = yesOn ? '#60ff80' : '#000'; ctx.fillRect(66, 122, 56, 26);
+        ctx.fillStyle = yesOn ? '#144828' : '#242840'; ctx.fillRect(68, 124, 52, 22);
+        G.text(ctx, 'YES', 94, 131, yesOn ? '#fff' : '#b0b4c8', { align: 'center', shadow: '#000' });
+
+        var noOn = this.confirmSel === 1;
+        ctx.fillStyle = noOn ? '#ff6040' : '#000'; ctx.fillRect(134, 122, 56, 26);
+        ctx.fillStyle = noOn ? '#681c18' : '#242840'; ctx.fillRect(136, 124, 52, 22);
+        G.text(ctx, 'NO', 162, 131, noOn ? '#fff' : '#b0b4c8', { align: 'center', shadow: '#000' });
+
+        G.text(ctx, 'TAP OR JUMP=OK', G.W / 2, 158, '#a0a8c0', { align: 'center' });
+      }
     }
   });
 })();
