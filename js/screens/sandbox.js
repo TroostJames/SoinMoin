@@ -81,7 +81,8 @@
     { id: 'magmite',  label: 'MAG', spr: 'magmite.walk',  w: 14, h: 14, col: '#ff4818', hp: 2, spd: 36 },
     { id: 'crabbot',  label: 'CRB', spr: 'crabbot.walk',  w: 16, h: 12, col: '#ff3868', hp: 2, spd: 38 },
     { id: 'ohnojr',   label: 'JR',  spr: 'ohnojr.stand',  w: 22, h: 24, col: '#ff6830', hp: 5, spd: 46, boss: true },
-    { id: 'kingohno', label: 'KNG', spr: 'ohno.stand',    w: 32, h: 34, col: '#ff2828', hp: 9, spd: 34, boss: true }
+    { id: 'kingohno', label: 'KNG', spr: 'ohno.stand',    w: 32, h: 34, col: '#ff2828', hp: 9, spd: 34, boss: true },
+    { id: 'rock',     label: 'RCK', spr: 'rock',          w: 28, h: 32, col: '#788296', hp: 6, spd: 0,  rock: true }
   ];
 
   var PWR_ITEMS = [
@@ -1229,7 +1230,35 @@
         mob.age += dt;
         if (mob.flash > 0) mob.flash -= dt;
         var mv = { x: mob.x, y: mob.y, w: mob.def.w, h: mob.def.h, vx: mob.vx, vy: mob.vy, onGround: false };
-        if (mob.def.fly) {
+        if (mob.def.rock) {
+          if (mob.homeY == null) mob.homeY = Math.max(barHeight(s) + 4, Math.min(mob.y, 96));
+          if (!mob.rState) mob.rState = 'wait';
+          mob.lookDx = (p.x + p.w / 2) - (mob.x + mob.def.w / 2);
+          var nearP = Math.abs(mob.lookDx) < 44 && (p.y + p.h) > mob.y;
+          if (mob.rState === 'wait') {
+            mv.y = mob.homeY + Math.sin(mob.age * 2.5) * 1.5;
+            mv.vx = 0; mv.vy = 0;
+            if (nearP) { mob.rState = 'warn'; mob.rTimer = 0.28; mv.y = mob.homeY; }
+          } else if (mob.rState === 'warn') {
+            mv.vx = 0; mv.vy = 0; mob.rTimer -= dt;
+            if (mob.rTimer <= 0) { mob.rState = 'drop'; mv.vy = 110; }
+          } else if (mob.rState === 'drop') {
+            mv.vx = 0;
+            s.moveBody(mv, dt, 980, 0);
+            if (mv.onGround) {
+              mob.rState = 'slam'; mob.rTimer = 0.55;
+              s.shake = Math.max(s.shake, 3);
+              s.burst(mv.x + mv.w / 2, mv.y + mv.h, 8, ['#a4aec4', '#788296'], 95, 160);
+              sfx('bump');
+            }
+          } else if (mob.rState === 'slam') {
+            mv.vx = 0; mv.vy = 0; mob.rTimer -= dt;
+            if (mob.rTimer <= 0) mob.rState = 'rise';
+          } else if (mob.rState === 'rise') {
+            mv.vx = 0; mv.vy = 0; mv.y -= 52 * dt;
+            if (mv.y <= mob.homeY) { mv.y = mob.homeY; mob.rState = 'wait'; }
+          }
+        } else if (mob.def.fly) {
           mv.x += mv.vx * dt;
           if (mv.x < 2 || mv.x + mv.w > W - 2) mv.vx = -mv.vx;
           mv.y += Math.sin(mob.age * 4) * 32 * dt;
@@ -1644,7 +1673,9 @@
 
     // Mobs
     s.mobs.forEach(function (mb) {
-      if (mb.flash > 0 && Math.floor(s.t * 30) % 2 === 0) {
+      if (mb.def.rock && G.drawRock) {
+        G.drawRock(ctx, mb.x, mb.y, mb.def.w, mb.def.h, mb.rState || 'wait', mb.age, mb.lookDx || 0);
+      } else if (mb.flash > 0 && Math.floor(s.t * 30) % 2 === 0) {
         ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(mb.x), Math.round(mb.y), mb.def.w, mb.def.h);
       } else {
         var fr = G.sprites.frameAt(mb.def.spr, mb.age, 6);

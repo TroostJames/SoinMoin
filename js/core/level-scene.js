@@ -77,6 +77,7 @@
       if (!this.isSecret) {
         this.populateCoinsAndBoxes(start);
         this.ensureAndIndexPipes(start);
+        this.populateRocks(start);
       }
 
       if (G.Player) {
@@ -224,6 +225,72 @@
           }
         }
       }
+    }
+
+    // ---------- big sky-stomping Rock enemies across every level ----------
+    populateRocks(start) {
+      if (!G.entities || !G.entities.create) return;
+      var map = this.map;
+      if (!map || map.w < 14 || map.h < 8) return;
+
+      var avoid = [];
+      if (start) avoid.push({ x: start.x, r: 6 });
+      (this.data.entities || []).forEach(function (e) {
+        if (e.type === 'goal' || e.type === 'axe') avoid.push({ x: e.x, r: 5 });
+        else if (e.type === 'checkpoint') avoid.push({ x: e.x, r: 4 });
+        else if (e.type === 'ohno' || e.type === 'boss' || e.type === 'dragon' || e.type === 'king') avoid.push({ x: e.x, r: 6 });
+      });
+      (this.pipes || []).forEach(function (p) { avoid.push({ x: p.tx, r: 3 }); });
+
+      function isAir(tx, ty) {
+        if (tx < 0 || tx >= map.w || ty < 0 || ty >= map.h) return false;
+        var ch = map.get(tx, ty);
+        return ch === '.' || ch === ' ';
+      }
+      function isSafe(tx) {
+        for (var a = 0; a < avoid.length; a++) {
+          if (Math.abs(tx - avoid[a].x) <= avoid[a].r) return false;
+        }
+        return true;
+      }
+
+      var cands = [];
+      for (var tx = 6; tx < map.w - 6; tx++) {
+        if (!isSafe(tx)) continue;
+        // Find a solid or one-way landing floor with clear sky above so player always sees Rock coming
+        for (var fy = 6; fy < map.h; fy++) {
+          var g0 = map.isSolid(tx, fy) || (map.isOneWay && map.isOneWay(tx, fy));
+          var g1 = map.isSolid(tx + 1, fy) || (map.isOneWay && map.isOneWay(tx + 1, fy));
+          if (g0 && g1) {
+            var clear = true;
+            for (var cy = fy - 1; cy >= Math.max(1, fy - 6); cy--) {
+              if (!isAir(tx, cy) || !isAir(tx + 1, cy)) { clear = false; break; }
+            }
+            if (clear) cands.push({ tx: tx, homeTy: Math.max(1, fy - 6) });
+            break;
+          }
+        }
+      }
+      if (!cands.length) return;
+
+      var want = map.w < 40 ? 2 : Math.min(5, Math.max(3, Math.floor(map.w / 28)));
+      var chosen = [];
+      for (var wi = 0; wi < want; wi++) {
+        var targetIdx = Math.floor(((wi + 0.5) / want) * cands.length);
+        for (var off = 0; off < cands.length; off++) {
+          var cand = cands[(targetIdx + off) % cands.length];
+          var tooClose = false;
+          for (var ci = 0; ci < chosen.length; ci++) {
+            if (Math.abs(chosen[ci].tx - cand.tx) < 12) { tooClose = true; break; }
+          }
+          if (!tooClose) { chosen.push(cand); break; }
+        }
+      }
+
+      var self = this;
+      chosen.forEach(function (c) {
+        self.spawn('rock', { x: c.tx * G.TILE + 2, y: c.homeTy * G.TILE });
+      });
     }
 
     // ---------- warp pipes & secret bonus worlds ----------

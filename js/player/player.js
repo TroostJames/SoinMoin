@@ -99,16 +99,28 @@
 
     get owner() { return this.ownerPlayer || this; }
 
-    // Big or small? (reads G.game.big) Keeps the feet in the same place.
+    // Scale multiplier: small = 1 (12x15), big mushroom = 2 (24x30), mega flower = 4 (48x60)!
+    sizeScale() {
+      if (G.game.power === 'megaflower') return 4;
+      if (G.game.big) return 2;
+      return 1;
+    }
+
+    // Small (1x), big mushroom (2x), or mega flower (4x)? Keeps feet in the same place.
     syncSize() {
-      var w = G.game.big ? 24 : 12, h = G.game.big ? 30 : 15;
+      var sc = this.sizeScale();
+      var w = 12 * sc, h = 15 * sc;
       if (w === this.w && h === this.h) return;
       var nx = this.x + (this.w - w) / 2, ny = this.y + this.h - h;
-      if (w > this.w && G.level && G.level.map) {      // growing: don't get stuck in a wall
-        var shifts = [0, -3, 3, -6, 6, -9, 9, -12, 12];
+      if (w > this.w && G.level && G.level.map) {      // growing: don't get stuck in a wall or ceiling
+        var shifts = sc >= 4
+          ? [0, -6, 6, -12, 12, -18, 18, -24, 24]
+          : [0, -3, 3, -6, 6, -9, 9, -12, 12];
+        var placed = false;
         for (var i = 0; i < shifts.length; i++) {
-          if (!rectSolid(nx + shifts[i], ny, w, h)) { nx += shifts[i]; break; }
+          if (!rectSolid(nx + shifts[i], ny, w, h)) { nx += shifts[i]; placed = true; break; }
         }
+        if (!placed) ny = Math.max(0, ny);
       }
       this.x = nx; this.y = ny; this.w = w; this.h = h;
     }
@@ -266,7 +278,8 @@
     }
 
     swordBox() {
-      var len = G.game.big ? 24 : 16;
+      var sc = this.sizeScale();
+      var len = sc >= 4 ? 40 : sc >= 2 ? 24 : 16;
       return { x: this.facing > 0 ? this.x + this.w : this.x - len, y: this.y, w: len, h: this.h };
     }
 
@@ -332,8 +345,8 @@
 
     draw(ctx, cam) {
       if (this.invuln > 0 && Math.floor(this.invuln * 20) % 2 === 0) return;   // flicker
-      var hero = G.game.hero, big = G.game.big, name = this.pose();
-      var opts = { flipX: this.facing < 0, scale: big ? 2 : 1, frame: G.sprites.frameAt(name, this.age, 10) };
+      var hero = G.game.hero, sc = this.sizeScale(), name = this.pose();
+      var opts = { flipX: this.facing < 0, scale: sc, frame: G.sprites.frameAt(name, this.age, 10) };
       if (this.isClone) opts.alpha = 0.8;
       if (!this.drawSprite(ctx, cam, name, opts)) {
         // Placeholder: orange hat, yellow overalls, boots colored per hero.
@@ -384,7 +397,7 @@
     }
 
     drawSword(ctx, cam) {
-      var scale = G.game.big ? 2 : 1, len = 16 * scale;
+      var scale = this.sizeScale(), len = 16 * scale;
       var sx = Math.round(this.facing > 0 ? this.x + this.w : this.x - len) - cam.ox;
       var sy = Math.round(this.y + this.h - len) - cam.oy;
       if (!G.sprites.draw(ctx, 'fx.sword', sx, sy, { flipX: this.facing < 0, scale: scale })) {

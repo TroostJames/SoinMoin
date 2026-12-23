@@ -361,7 +361,7 @@
         if (!e || e.remove) continue;
         if (e.type === 'mushroom' && (e.rising || 0) <= 0) {
           if (distSq(e.x, e.y, p.x, p.y) < 205 * 205) powerups.push(e);
-        } else if (e.isEnemy && e.alive) {
+        } else if (e.isEnemy && e.alive && !e.indestructible) {
           if (distSq(e.x, e.y, p.x, p.y) < 185 * 185) enemies.push(e);
         } else if (e.type === 'coin' && !e.pop) {
           if (distSq(e.x, e.y, p.x, p.y) < 175 * 175) coins.push(e);
