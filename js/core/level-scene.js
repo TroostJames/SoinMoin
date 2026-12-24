@@ -78,7 +78,6 @@
         this.populateCoinsAndBoxes(start);
         this.ensureAndIndexPipes(start);
         this.populateRocks(start);
-        this.populateVerity(start);
       }
 
       if (G.Player) {
@@ -292,21 +291,6 @@
       chosen.forEach(function (c) {
         self.spawn('rock', { x: c.tx * G.TILE + 2, y: c.homeTy * G.TILE });
       });
-    }
-
-    // ---------- friendly floating Verity smiley buddy pickup ----------
-    populateVerity(start) {
-      if (!G.entities || !G.entities.create || !this.map) return;
-      var id = String(this.id || '');
-      // Place a floating Verity orb in Level 1 right ahead of start so players meet him immediately,
-      // plus on every 4th level (5, 9, 13, 17, 21) for players starting farther along!
-      var num = parseInt(id, 10);
-      if (isNaN(num) || (num !== 1 && num % 4 !== 1)) return;
-      var tx = Math.min(this.map.w - 8, (start ? start.x : 2) + (num === 1 ? 6 : 8));
-      var ty = Math.max(2, (start ? start.y : 10) - 2);
-      // Lift out of any solid tile so Verity always floats cleanly in open air
-      while (ty > 1 && this.map.isSolid(tx, ty)) ty--;
-      this.spawn('mushroom', { x: tx * G.TILE, y: ty * G.TILE, kind: 'verity', fromBlock: false });
     }
 
     // ---------- warp pipes & secret bonus worlds ----------
@@ -576,10 +560,7 @@
             life: gotOneUp ? 1.0 : 0.45
           });
         } else {
-          var hasVerity = G.game && Array.isArray(G.game.inventory) && G.game.inventory.indexOf('verity') >= 0;
-          var kind = (Math.random() < (G.CONFIG.ONE_UP_CHANCE || 0))
-            ? 'oneup'
-            : (!hasVerity && Math.random() < 0.08 ? 'verity' : d.item);
+          var kind = (Math.random() < (G.CONFIG.ONE_UP_CHANCE || 0)) ? 'oneup' : d.item;
           G.audio.sfx('powerup_appear');
           this.spawn('mushroom', { x: tx * T, y: ty * T, kind: kind, fromBlock: true });
         }

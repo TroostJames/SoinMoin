@@ -25,7 +25,7 @@
 
   var SELECTABLE_POWERS = [
     'cloud', 'double', 'triple', 'quadruple', 'destroyer',
-    'laser', 'jet', 'fire', 'megaflower', 'iceflower', 'speedmush', 'magnetmush', 'verity'
+    'laser', 'jet', 'fire', 'megaflower', 'iceflower', 'speedmush', 'magnetmush'
   ];
 
   var CLONE_POWERS = { double: 1, triple: 2, quadruple: 3 };
@@ -92,7 +92,7 @@
       game.coins = Math.max(0, Math.min(99, Number(s.coins) || 0));
       game.big = !!s.big;
       game.shield = !!s.shield;
-      game.power = s.power || null;
+      game.power = (s.power && s.power !== 'verity') ? s.power : null;
       game.cloneCount = typeof s.cloneCount === 'number'
         ? Math.max(0, Math.min(3, s.cloneCount))
         : (CLONE_POWERS[game.power] || 0);
@@ -340,7 +340,7 @@
   'use strict';
   var defs = {};
   G.powerups = {
-    KINDS: ['grow', 'cloud', 'double', 'triple', 'quadruple', 'destroyer', 'shield', 'laser', 'jet', 'fire', 'megaflower', 'iceflower', 'speedmush', 'magnetmush', 'starmush', 'verity'],
+    KINDS: ['grow', 'cloud', 'double', 'triple', 'quadruple', 'destroyer', 'shield', 'laser', 'jet', 'fire', 'megaflower', 'iceflower', 'speedmush', 'magnetmush', 'starmush'],
     register: function (kind, def) { defs[kind] = def || {}; },
     get: function (kind) { return (kind && defs[kind]) || null; }
   };

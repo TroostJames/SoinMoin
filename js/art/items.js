@@ -205,33 +205,6 @@
     rect(ctx, '#fcfcfc', 7, 5, 2, 2);
   }, 2);
 
-  // Verity: wholesome floating lemon-yellow smiley buddy pickup!
-  G.sprites.defineCanvas('mush.verity', 16, 16, function (ctx, f) {
-    // Gentle sunny halo shimmer
-    disc(ctx, f ? 'rgba(255,244,120,0.45)' : 'rgba(255,232,70,0.28)', 8, 8, f ? 7.6 : 6.9);
-    // Crisp outline & golden sphere
-    disc(ctx, '#000', 8, 8, 6.2);
-    disc(ctx, '#f0b818', 8, 8, 5.2);
-    disc(ctx, '#ffe838', 7.6, 7.4, 4.7);
-    disc(ctx, '#fff9a8', 6.0, 5.7, 1.8);
-    // Rosy cheeks
-    rect(ctx, '#ff8e9c', 4, 8, 2, 1);
-    rect(ctx, '#ff8e9c', 10, 8, 2, 1);
-    // Simple friendly black oval eyes + tiny sparkle
-    rect(ctx, '#141414', 5, 5, 2, 3);
-    rect(ctx, '#141414', 9, 5, 2, 3);
-    rect(ctx, '#fff9d8', 5, 5, 1, 1);
-    rect(ctx, '#fff9d8', 9, 5, 1, 1);
-    // Sweet curved smile
-    ctx.strokeStyle = '#141414';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.arc(8, 8.2, 2.8, 0.14 * Math.PI, 0.86 * Math.PI, false);
-    ctx.stroke();
-    // Little twinkle dot
-    if (f) rect(ctx, '#fcfcfc', 12, 2, 2, 2);
-  }, 2);
-
   // ---------- shots ----------
   G.sprites.defineCanvas('shot.cloud', 12, 10, function (ctx, f) {
     var o = f ? 1 : 0;

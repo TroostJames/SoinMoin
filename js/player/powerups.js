@@ -72,18 +72,10 @@
     }
   });
 
-  G.powerups.register('verity', {
-    name: 'VERITY',
-    onUse: function (player) {
-      if (G.verity && G.verity.waveFromPlayer) G.verity.waveFromPlayer(player);
-    }
-  });
-
   var COLORS = {
     grow: '#f878a8', cloud: '#fcfcfc', double: '#20a020', triple: '#2050d0', quadruple: '#9028e8',
     destroyer: '#101010', oneup: '#e82020', shield: '#38e8ff', laser: '#38f8ff', jet: '#ff9820', fire: '#ff5818',
-    megaflower: '#ff48b8', iceflower: '#40d8ff', speedmush: '#ffe830', magnetmush: '#ff2848', starmush: '#ffe840',
-    verity: '#ffe838'
+    megaflower: '#ff48b8', iceflower: '#40d8ff', speedmush: '#ffe830', magnetmush: '#ff2848', starmush: '#ffe840'
   };
 
   class Mushroom extends G.Entity {
@@ -101,10 +93,10 @@
         if (this.rising <= 0) { this.z = 0; this.x += 1; }
         return;
       }
-      var isFlower = (this.kind === 'megaflower' || this.kind === 'iceflower' || this.kind === 'verity');
+      var isFlower = (this.kind === 'megaflower' || this.kind === 'iceflower');
       if (isFlower) {
         this.vx = 0;
-        if (this.kind !== 'verity') this.applyGravity(dt);
+        this.applyGravity(dt);
         this.moveAndCollide(dt);
       } else {
         this.vx = 50 * this.facing;

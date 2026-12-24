@@ -86,8 +86,11 @@
           }
           return;
         }
-        // Top-right AI helper toggle & 1-4 count selector
+        // Top-right AI helper toggle & 1-4 count selector + top-left Verity ON/OFF toggle
         if (G.helpers && G.helpers.handleTitleTap && G.helpers.handleTitleTap(pt.x, pt.y)) {
+          return;
+        }
+        if (G.verity && G.verity.handleTitleTap && G.verity.handleTitleTap(pt.x, pt.y)) {
           return;
         }
         // Tap/click the glowing CRAZY LAND button -> jump right in!
@@ -151,12 +154,17 @@
       };
       this._onKeyDown = function (e) {
         if (G.scenes.current !== self || G.scenes.currentName !== 'title') return;
-        if (self.confirmEarth || !G.helpers) return;
-        if (e.key === 'h' || e.key === 'H') {
+        if (self.confirmEarth) return;
+        if ((e.key === 'h' || e.key === 'H') && G.helpers) {
           if (e.preventDefault) e.preventDefault();
           G.helpers.toggle();
           if (G.audio && G.audio.unlock) G.audio.unlock();
           if (G.audio && G.audio.sfx) G.audio.sfx(G.helpers.enabled ? 'powerup' : 'select');
+        } else if ((e.key === 'v' || e.key === 'V') && G.verity) {
+          if (e.preventDefault) e.preventDefault();
+          G.verity.toggle();
+          if (G.audio && G.audio.unlock) G.audio.unlock();
+          if (G.audio && G.audio.sfx) G.audio.sfx(G.verity.enabled ? 'powerup' : 'select');
         }
       };
       var canvas = document.getElementById('game');
@@ -400,6 +408,7 @@
       G.text(ctx, G.input.touch ? 'TAP A MODE TO PLAY!' : 'UP/DOWN=MODE  ENTER=START', G.W / 2 - 6, 229, '#fff', { align: 'center', shadow: '#000' });
       G.text(ctx, 'V9', G.W - 5, G.H - 11, '#f8d830', { align: 'right', shadow: '#000' });
       if (G.helpers && G.helpers.drawTitleWidget) G.helpers.drawTitleWidget(ctx, this.t);
+      if (G.verity && G.verity.drawTitleWidget) G.verity.drawTitleWidget(ctx, this.t);
 
       if (this.confirmEarth) {
         ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, G.W, G.H);

@@ -95,8 +95,7 @@
     { id: 'starmush',   label: 'STR', spr: 'mush.starmush',   col: '#ffe840' },
     { id: 'speedmush',  label: 'SPD', spr: 'mush.speedmush',  col: '#fff040' },
     { id: 'clone',      label: '+ME', spr: 'soin.stand',      col: '#40ff90' },
-    { id: 'flag',       label: 'FLG', spr: 'goal',            col: '#ffe840' },
-    { id: 'verity',     label: 'VRT', spr: 'mush.verity',     col: '#ffe838' }
+    { id: 'flag',       label: 'FLG', spr: 'goal',            col: '#ffe840' }
   ];
 
   var FLAG_STYLES = [
@@ -402,8 +401,8 @@
         s.items.push({
           id: def.id, spr: def.spr, col: def.col,
           x: clamp(x - 7, 2, W - 16), y: clamp(y - 7, 40, H - 18),
-          vx: def.id === 'coin' || def.id === 'megaflower' || def.id === 'iceflower' || def.id === 'verity' ? 0 : (Math.random() < 0.5 ? -40 : 40),
-          vy: def.id === 'coin' || def.id === 'verity' ? -40 : -90,
+          vx: def.id === 'coin' || def.id === 'megaflower' || def.id === 'iceflower' ? 0 : (Math.random() < 0.5 ? -40 : 40),
+          vy: def.id === 'coin' ? -40 : -90,
           w: def.id === 'coin' ? 10 : 14, h: def.id === 'coin' ? 12 : 14,
           age: 0, phase: Math.random() * 6.28
         });
@@ -1311,7 +1310,7 @@
         }
         if (found) { it.x += bestDx / bestD * 190 * dt; it.y += bestDy / bestD * 190 * dt; }
       }
-      if (it.id === 'coin' || it.id === 'verity') {
+      if (it.id === 'coin') {
         it.vy *= 0.92;
         it.y += (it.vy + Math.sin(it.age * 5 + it.phase) * 14) * dt;
         it.y = clamp(it.y, 40, H - 18);
@@ -1346,14 +1345,6 @@
             if (collector.isHelper) collector.speedT = 10;
             s.spawnPop(collector.x, collector.y - 6, 'ZOOM!', '#ffe840', '#fff');
           }
-          else if (it.id === 'verity') {
-            s.verity = {
-              active: true, age: 0, talkText: '', talkT: 0, happyT: 0, waveT: 0.35,
-              idleTimer: 6.5, orbs: []
-            };
-            if (G.verity && G.verity.say) G.verity.say(s.verity, 'greet', { force: true, duration: 2.5, quiet: true });
-            s.spawnPop(collector.x, collector.y - 6, 'HI! VERITY!', '#ffe838', '#fff');
-          }
           else if (it.id === 'oneup') s.spawnPop(collector.x, collector.y - 6, '1UP!', '#ff4848', '#fff');
           s.burst(it.x + 7, it.y + 7, 12, [it.col, '#fff'], 100, 100);
         }
@@ -1361,8 +1352,15 @@
       }
     }
 
-    // Friendly Verity companion orb in Mod Sandbox (talks & pulls coins gently!)
-    if (s.verity && s.verity.active && G.verity) {
+    // Friendly Verity companion orb in Mod Sandbox (controlled by Title Screen ON/OFF toggle!)
+    if (G.verity && G.verity.enabled) {
+      if (!s.verity || !s.verity.active) {
+        s.verity = {
+          active: true, age: 0, talkText: '', talkT: 0, happyT: 0, waveT: 0.35,
+          idleTimer: 6.5, orbs: []
+        };
+        G.verity.say(s.verity, 'greet', { force: true, duration: 2.5, quiet: true });
+      }
       var vst = s.verity;
       vst.age += dt;
       if (vst.talkT > 0) vst.talkT -= dt;
@@ -1398,6 +1396,8 @@
         G.verity.say(vst, 'idle', { duration: 2.2, quiet: true });
         vst.idleTimer = 7.0 + Math.random() * 3.0;
       }
+    } else if (s.verity) {
+      s.verity.active = false;
     }
 
     // Goal Flags! Touching raises the pennant & launches a celebration without ending the sandbox!
