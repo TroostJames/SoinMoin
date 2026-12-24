@@ -5,7 +5,8 @@
  *   mode 'space' (after Level 4):  countdown -> blast off from Earth -> Space World (level 5)
  *   mode 'crash' (after Level 8):  flying home -> wobble -> CRASH into a Volcano -> Volcano World (level 9)
  *   mode 'venus' (after Level 13): blast off from Volcano -> cruise past stars -> Venus World (level 14)
- *   mode 'ocean' (after Level 18): blast off from Venus -> SPLASH into Earth's Ocean -> Ocean World (level 19)
+ *   mode 'ocean'  (after Level 18): blast off from Venus -> SPLASH into Earth's Ocean -> Ocean World (level 19)
+ *   mode 'galaxy' (after Level 23): blast off from Ocean -> soaring into Galaxy World (level 24)
  */
 (function () {
   'use strict';
@@ -31,6 +32,7 @@
       this.mode = params.mode === 'crash' ? 'crash'
         : params.mode === 'venus' ? 'venus'
         : params.mode === 'ocean' ? 'ocean'
+        : params.mode === 'galaxy' ? 'galaxy'
         : 'space';
       this.t = 0;
       this.stage = 0;
@@ -52,6 +54,7 @@
       if (this.mode === 'crash') G.scenes.go('map', { sel: 8 });
       else if (this.mode === 'venus') G.scenes.go('map', { sel: 13 });
       else if (this.mode === 'ocean') G.scenes.go('map', { sel: 18 });
+      else if (this.mode === 'galaxy') G.scenes.go('map', { sel: 23 });
       else G.scenes.go('map', { space: true, sel: 4 });
     },
     update: function (dt) {
@@ -217,6 +220,7 @@
       if (this.mode === 'crash') this.drawCrash(ctx);
       else if (this.mode === 'venus') this.drawVenus(ctx);
       else if (this.mode === 'ocean') this.drawOcean(ctx);
+      else if (this.mode === 'galaxy') this.drawGalaxy(ctx);
       else this.drawSpace(ctx);
     },
     drawSpace: function (ctx) {
@@ -551,6 +555,82 @@
       } else {
         G.text(ctx, 'OCEAN WORLD!', G.W / 2, 30, '#40f0ff', { align: 'center', scale: 2, shadow: '#000' });
         G.text(ctx, '5 NEW LEVELS UNLOCKED', G.W / 2, 54, '#ffe860', { align: 'center', shadow: '#000' });
+      }
+
+      ctx.restore();
+    },
+    drawGalaxy: function (ctx) {
+      var ft = Math.max(0, this.t - BLAST_AT);
+      var mix = Math.min(1, ft / 2.2);
+      var sky = mix < 0.5
+        ? lerpCol([20, 88, 178], [40, 14, 96], mix * 2)
+        : lerpCol([40, 14, 96], [10, 4, 34], (mix - 0.5) * 2);
+      rect(ctx, sky, 0, 0, G.W, G.H);
+
+      var sx = 0, sy = 0;
+      if (this.t >= BLAST_AT && this.t < BLAST_AT + 1.4) {
+        var mag = Math.max(0, (1 - (this.t - BLAST_AT) / 1.4) * 3.5);
+        sx = Math.round((Math.random() * 2 - 1) * mag);
+        sy = Math.round((Math.random() * 2 - 1) * mag);
+      }
+      ctx.save();
+      ctx.translate(sx, sy);
+
+      // Swirling nebula clouds fade in as we soar upward
+      if (mix > 0.2) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.28, (mix - 0.2) * 0.4);
+        ctx.fillStyle = '#e048ff';
+        ctx.beginPath(); ctx.arc(64, 92, 54, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#40e8ff';
+        ctx.beginPath(); ctx.arc(198, 128, 48, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // Multi-color cosmic starfield
+      var sc = ['#fcfcfc', '#70f8ff', '#ff78f0', '#ffe878'];
+      for (var i = 0; i < this.stars.length; i++) {
+        var st = this.stars[i];
+        rect(ctx, sc[i % sc.length], st.x, st.y, st.s, st.s);
+      }
+
+      // Giant ringed Galaxy planet rising into view
+      if (ft > 1.0) {
+        var py = lerp(-70, 108, Math.min(1, (ft - 1.0) / 2.4));
+        ctx.fillStyle = '#ff78e8';
+        ctx.fillRect(G.W / 2 - 74, Math.round(py + 16), 148, 6);
+        ctx.fillStyle = '#5a24a8';
+        ctx.beginPath(); ctx.arc(G.W / 2, py + 18, 42, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#a848ff';
+        ctx.beginPath(); ctx.arc(G.W / 2 - 10, py + 8, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#68f8ff';
+        ctx.fillRect(G.W / 2 - 34, Math.round(py + 8), 68, 5);
+        ctx.fillStyle = '#ffe878';
+        ctx.fillRect(G.W / 2 - 74, Math.round(py + 20), 148, 4);
+      }
+
+      for (var j = 0; j < this.puffs.length; j++) {
+        var p = this.puffs[j];
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / 0.75);
+        ctx.fillStyle = p.life > 0.45 ? '#ff78f0' : '#70f8ff';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      var rx = G.W / 2 - 18, ry = this.rocketY();
+      var rf = (this.t >= BLAST_AT) ? (Math.floor(this.t * 16) % 2) : 0;
+      G.sprites.draw(ctx, 'map.rocket', rx, ry, { scale: 1.5, frame: rf });
+
+      if (this.t < BLAST_AT) {
+        var lbl = this.stage === 0 ? 'OCEAN CLEAR!' : this.stage === 1 ? '3' : this.stage === 2 ? '2' : '1';
+        G.text(ctx, lbl, G.W / 2, 48, '#e878ff', { align: 'center', scale: this.stage > 0 ? 3 : 2, shadow: '#000' });
+        G.text(ctx, 'NEXT: GALAXY WORLD!', G.W / 2, 212, '#70f8ff', { align: 'center', shadow: '#000' });
+      } else if (ft < 1.5) {
+        G.text(ctx, 'WARP SPEED!!', G.W / 2, 36, '#ffe878', { align: 'center', scale: 2, shadow: '#000' });
+      } else {
+        G.text(ctx, 'GALAXY WORLD!', G.W / 2, 28, '#e878ff', { align: 'center', scale: 2, shadow: '#000' });
+        G.text(ctx, '10 NEW LEVELS UNLOCKED', G.W / 2, 52, '#70f8ff', { align: 'center', shadow: '#000' });
       }
 
       ctx.restore();

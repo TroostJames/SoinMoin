@@ -501,4 +501,155 @@
       if (sz === 3) rect(ctx, '#fcfcfc', Math.round(bx), Math.round(by), 1, 1);
     }
   });
+
+  // ---------------- galaxy: deep cosmic cosmos, swirling nebula ribbons, ringed planet, shooting comets ----------------
+  function ringedPlanetPic() {
+    return pic('galaxyPlanet', 76, 52, function (c) {
+      // back ring arc
+      c.fillStyle = '#c880ff';
+      c.fillRect(4, 24, 68, 4);
+      c.fillStyle = '#70e8ff';
+      c.fillRect(8, 22, 60, 2);
+      // planet body
+      disc(c, '#32146c', 38, 26, 20);
+      disc(c, '#6a2cb8', 36, 24, 18);
+      disc(c, '#a848e8', 32, 18, 12);
+      // cosmic cloud bands
+      c.fillStyle = '#48d8ff';
+      c.fillRect(21, 18, 30, 3);
+      c.fillStyle = '#ff78d8';
+      c.fillRect(20, 26, 34, 3);
+      c.fillStyle = '#ffe888';
+      c.fillRect(24, 33, 24, 2);
+      // sunlit rim
+      c.fillStyle = '#fff0ff';
+      c.fillRect(24, 11, 10, 2);
+      // front ring band crossing in front of planet
+      c.fillStyle = '#ffe078';
+      c.fillRect(4, 27, 68, 2);
+      c.fillStyle = '#ff78d8';
+      c.fillRect(6, 29, 64, 2);
+      c.fillStyle = '#60f8ff';
+      c.fillRect(10, 25, 56, 2);
+    });
+  }
+  function crescentMoonPic() {
+    return pic('galaxyMoon', 28, 28, function (c) {
+      disc(c, '#e8e0ff', 14, 14, 11);
+      disc(c, '#fcfcff', 12, 11, 7);
+      disc(c, '#14083a', 19, 11, 9);
+    });
+  }
+  function drawStarfield(ctx, cx, time, count, colors) {
+    for (var s = 0; s < count; s++) {
+      var tw = Math.sin(time * (2.0 + (s % 4) * 0.7) + s * 1.7);
+      if (tw < -0.55) continue;
+      var sx = mod(s * 67 + (s % 5) * 19 - cx * (0.04 + (s % 3) * 0.03), W);
+      var sy = mod(s * 41 + 11, H - 30);
+      var sz = (s % 7 === 0 && tw > 0.3) ? 2 : 1;
+      rect(ctx, colors[s % colors.length], Math.round(sx), Math.round(sy), sz, sz);
+      if (s % 13 === 0 && tw > 0.55) {
+        rect(ctx, '#fcfcfc', Math.round(sx) - 1, Math.round(sy), 3, 1);
+        rect(ctx, '#fcfcfc', Math.round(sx), Math.round(sy) - 1, 1, 3);
+      }
+    }
+  }
+  function drawComet(ctx, time, period, yBase, col) {
+    var phase = mod(time, period) / period;
+    if (phase > 0.36) return;
+    var p = phase / 0.36;
+    var cx = W + 24 - p * (W + 64);
+    var cy = yBase + p * 38;
+    for (var t = 0; t < 8; t++) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.08, 0.85 - t * 0.11);
+      rect(ctx, t < 2 ? '#fcfcfc' : col, Math.round(cx + t * 4), Math.round(cy - t * 2), t < 2 ? 3 : 2, t < 2 ? 2 : 1);
+      ctx.restore();
+    }
+  }
+
+  G.backgrounds.register('galaxy', function (ctx, cam, time) {
+    var cx = cam.x || 0;
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#07031c');
+    g.addColorStop(0.42, '#1a0944');
+    g.addColorStop(0.75, '#3b126c');
+    g.addColorStop(1, '#12062c');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+    // swirling translucent nebula clouds
+    for (var n = 0; n < 5; n++) {
+      var nx = mod(n * 84 - cx * 0.08 + Math.sin(time * 0.4 + n) * 8, W + 110) - 55;
+      var ny = 42 + (n % 3) * 38 + Math.cos(time * 0.5 + n) * 5;
+      ctx.save();
+      ctx.globalAlpha = 0.18;
+      disc(ctx, n % 2 === 0 ? '#e048ff' : '#30d8ff', nx, ny, 38 + (n % 2) * 12);
+      ctx.globalAlpha = 0.11;
+      disc(ctx, n % 3 === 0 ? '#ffe060' : '#ff58b8', nx + 18, ny + 8, 22);
+      ctx.restore();
+    }
+
+    drawStarfield(ctx, cx, time, 46, ['#fcfcfc', '#b8f0ff', '#ffb8ff', '#ffe888', '#a0c8ff']);
+
+    // giant ringed planet + distant crescent moon
+    ctx.drawImage(ringedPlanetPic(), Math.round(mod(168 - cx * 0.03, 360) - 44), 16);
+    ctx.drawImage(crescentMoonPic(), Math.round(mod(48 - cx * 0.05, 340) - 20), 22);
+
+    drawComet(ctx, time, 6.5, 22, '#68f8ff');
+    drawComet(ctx, time + 3.2, 9.0, 56, '#ff88ee');
+
+    // distant crystalline cosmic hills & spires
+    hills(ctx, cx * 0.16, GROUND_Y + 6, 170, 54, '#1b0b40', '#482088');
+    hills(ctx, cx * 0.28, GROUND_Y + 12, 130, 34, '#29115a', '#7030b8');
+  });
+
+  // ---------------- nebula: rose-plum aurora nebula core with shimmering curtains & floating crystals ----------------
+  G.backgrounds.register('nebula', function (ctx, cam, time) {
+    var cx = cam.x || 0;
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#120328');
+    g.addColorStop(0.38, '#3d0c5c');
+    g.addColorStop(0.72, '#881c74');
+    g.addColorStop(1, '#200630');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+    // sweeping shimmering aurora ribbons
+    for (var a = 0; a < 6; a++) {
+      var ax = mod(a * 56 - cx * 0.14 + Math.sin(time * 0.9 + a) * 14, W + 80) - 40;
+      ctx.save();
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = a % 3 === 0 ? '#50f8e8' : a % 3 === 1 ? '#ff70e0' : '#ffe070';
+      ctx.beginPath();
+      ctx.moveTo(ax, 0);
+      ctx.lineTo(ax + 24, 0);
+      ctx.lineTo(ax - 12 + Math.sin(time * 1.4 + a) * 8, H);
+      ctx.lineTo(ax - 36 + Math.sin(time * 1.4 + a) * 8, H);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // glowing supernova halo
+    var hx = Math.round(mod(128 - cx * 0.04, 340) - 40);
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    disc(ctx, '#ff68c8', hx, 64, 46);
+    ctx.globalAlpha = 0.18;
+    disc(ctx, '#ffe888', hx, 64, 24);
+    ctx.restore();
+
+    drawStarfield(ctx, cx, time, 50, ['#fcfcfc', '#ffe898', '#ff98f0', '#70ffff']);
+    drawComet(ctx, time + 1.4, 7.2, 30, '#ffe878');
+
+    // drifting background crystal shards
+    for (var k = 0; k < 10; k++) {
+      var kx = mod(k * 42 - cx * 0.24, W + 24) - 12;
+      var ky = 72 + (k % 4) * 28 + Math.round(Math.sin(time * 2.1 + k) * 4);
+      rect(ctx, k % 2 ? '#ff88ee' : '#68f8ff', Math.round(kx), ky, 3, 7);
+      rect(ctx, '#fcfcfc', Math.round(kx) + 1, ky + 1, 1, 3);
+    }
+
+    hills(ctx, cx * 0.18, GROUND_Y + 8, 160, 52, '#2a0844', '#b838a8');
+    hills(ctx, cx * 0.30, GROUND_Y + 14, 120, 30, '#441064', '#ff70d0');
+  });
 })();

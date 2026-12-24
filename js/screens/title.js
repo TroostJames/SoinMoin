@@ -11,15 +11,23 @@
   var HEROES = ['soin', 'moin'];
   var BOOT_COLOR = ['#d82020', '#20a020'];
   var WORLDS = [
-    { id: 1, label: 'EARTH',   color: '#38c040', bg: '#184c20' },
-    { id: 2, label: 'SPACE',   color: '#40d8ff', bg: '#102448' },
-    { id: 3, label: 'VOLCANO', color: '#ff5820', bg: '#581408' },
-    { id: 4, label: 'VENUS',   color: '#ffe048', bg: '#684010' },
-    { id: 5, label: 'OCEAN',   color: '#40f0ff', bg: '#0c4868' }
+    { id: 1, label: 'EARTH',   color: '#38c040', bg: '#184c20', w: 38 },
+    { id: 2, label: 'SPACE',   color: '#40d8ff', bg: '#102448', w: 38 },
+    { id: 3, label: 'VOLCANO', color: '#ff5820', bg: '#581408', w: 49 },
+    { id: 4, label: 'VENUS',   color: '#ffe048', bg: '#684010', w: 38 },
+    { id: 5, label: 'OCEAN',   color: '#40f0ff', bg: '#0c4868', w: 38 },
+    { id: 6, label: 'GALAXY',  color: '#e878ff', bg: '#320c5c', w: 43 }
   ];
-  var TAB_W = 48, TAB_H = 11, TAB_GAP = 2;
-  var TAB_X0 = Math.round((G.W - (WORLDS.length * TAB_W + (WORLDS.length - 1) * TAB_GAP)) / 2);
+  var TAB_H = 11, TAB_GAP = 2;
+  var TAB_TOTAL_W = (WORLDS.length - 1) * TAB_GAP;
+  for (var _tw = 0; _tw < WORLDS.length; _tw++) TAB_TOTAL_W += WORLDS[_tw].w;
+  var TAB_X0 = Math.round((G.W - TAB_TOTAL_W) / 2);
   var TAB_Y = 157;
+  function tabRect(i) {
+    var x = TAB_X0;
+    for (var k = 0; k < i; k++) x += WORLDS[k].w + TAB_GAP;
+    return { x: x, w: WORLDS[i].w };
+  }
   var CRAZY_X = 56, CRAZY_Y = 171, CRAZY_W = 144, CRAZY_H = 11;
   var MINI_X = 56, MINI_Y = 184, MINI_W = 144, MINI_H = 11;
   var BOSS_X = 56, BOSS_Y = 197, BOSS_W = 144, BOSS_H = 11;
@@ -178,8 +186,8 @@
         // Click/tap a world tab
         if (pt.y >= TAB_Y - 2 && pt.y <= TAB_Y + TAB_H + 2) {
           for (var i = 0; i < WORLDS.length; i++) {
-            var tx = TAB_X0 + i * (TAB_W + TAB_GAP);
-            if (pt.x >= tx && pt.x <= tx + TAB_W) {
+            var tr = tabRect(i);
+            if (pt.x >= tr.x && pt.x <= tr.x + tr.w) {
               self.worldIdx = i;
               self.focus = 'world';
               if (G.audio && G.audio.unlock) G.audio.unlock();
@@ -403,6 +411,29 @@
         }
         ctx.fillStyle = '#783814'; ctx.fillRect(0, 180, G.W, 60);
         ctx.fillStyle = '#c8f830'; ctx.fillRect(0, 180, G.W, 4);
+      } else if (w.id === 6) {
+        var ggg = ctx.createLinearGradient(0, 0, 0, 180);
+        ggg.addColorStop(0, '#07031c'); ggg.addColorStop(0.5, '#260b58'); ggg.addColorStop(1, '#581888');
+        ctx.fillStyle = ggg; ctx.fillRect(0, 0, G.W, 180);
+        ctx.save();
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = '#e048ff'; ctx.beginPath(); ctx.arc(54, 86, 42, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#40e8ff'; ctx.beginPath(); ctx.arc(204, 70, 38, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        var tgc = ['#fcfcfc', '#70f8ff', '#ff88ee', '#ffe878'];
+        for (var gsi = 0; gsi < 38; gsi++) {
+          if (Math.sin(this.t * 3 + gsi) < -0.5) continue;
+          ctx.fillStyle = tgc[gsi % tgc.length];
+          ctx.fillRect((gsi * 53 + 9) % G.W, (gsi * 29 + 5) % 176, gsi % 6 === 0 ? 2 : 1, gsi % 6 === 0 ? 2 : 1);
+        }
+        // tiny ringed planet floating behind the title
+        ctx.fillStyle = '#ff78e8'; ctx.fillRect(184, 118, 44, 3);
+        ctx.fillStyle = '#7030d8'; ctx.beginPath(); ctx.arc(206, 119, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe878'; ctx.fillRect(184, 120, 44, 2);
+        // glowing amethyst cosmic horizon
+        ctx.fillStyle = '#281658'; ctx.fillRect(0, 180, G.W, 60);
+        ctx.fillStyle = '#b868ff'; ctx.fillRect(0, 180, G.W, 4);
+        ctx.fillStyle = '#70f8ff'; ctx.fillRect(0, 180, G.W, 2);
       } else if (w.id === 5) {
         var ogg = ctx.createLinearGradient(0, 0, 0, 180);
         ogg.addColorStop(0, '#1878e0'); ogg.addColorStop(0.65, '#68d0ff'); ogg.addColorStop(1, '#c0f8ff');
@@ -453,13 +484,13 @@
       G.text(ctx, 'START WORLD', G.W / 2, 148, '#f8d830', { align: 'center', shadow: '#000' });
       for (var wi = 0; wi < WORLDS.length; wi++) {
         var wd = WORLDS[wi];
-        var tx = TAB_X0 + wi * (TAB_W + TAB_GAP);
+        var tr = tabRect(wi);
         var active = this.focus === 'world' && wi === this.worldIdx;
         ctx.fillStyle = active ? wd.color : '#000';
-        ctx.fillRect(tx - 1, TAB_Y - 1, TAB_W + 2, TAB_H + 2);
+        ctx.fillRect(tr.x - 1, TAB_Y - 1, tr.w + 2, TAB_H + 2);
         ctx.fillStyle = active ? wd.bg : '#1c1c28';
-        ctx.fillRect(tx, TAB_Y, TAB_W, TAB_H);
-        G.text(ctx, wd.label, tx + TAB_W / 2, TAB_Y + 2, active ? '#fff' : '#909098', { align: 'center', shadow: '#000' });
+        ctx.fillRect(tr.x, TAB_Y, tr.w, TAB_H);
+        G.text(ctx, wd.label, tr.x + Math.round(tr.w / 2), TAB_Y + 2, active ? '#fff' : '#909098', { align: 'center', shadow: '#000' });
       }
 
       // Glowing rainbow CRAZY LAND button!

@@ -31,21 +31,24 @@
     space: 'space', station: 'space',
     volcano: 'volcano', magma: 'volcano',
     venus: 'venus', venuscore: 'venus',
-    ocean: 'ocean', underwater: 'underwater'
+    ocean: 'ocean', underwater: 'underwater',
+    galaxy: 'space', nebula: 'space'
   };
   var THEME_BG = {
     overworld: '#5c94fc', underground: '#000000', treetops: '#8cc8fc', castle: '#000000',
     space: '#060818', station: '#0a0e22',
     volcano: '#2a0c08', magma: '#160404',
     venus: '#c88028', venuscore: '#241428',
-    ocean: '#38a8f8', underwater: '#083868'
+    ocean: '#38a8f8', underwater: '#083868',
+    galaxy: '#0c0628', nebula: '#1a0834'
   };
 
   var all = {};
 
   G.levels = {
-    // Story order: Earth (1-4), Space (5-8), Volcano (9-13), Venus (14-18), Ocean (19-23).
-    order: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23'],
+    // Story order: Earth (1-4), Space (5-8), Volcano (9-13), Venus (14-18), Ocean (19-23), Galaxy (24-33).
+    order: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23',
+            '24', '25', '26', '27', '28', '29', '30', '31', '32', '33'],
 
     register: function (id, data) {
       id = String(id);

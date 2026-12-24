@@ -181,6 +181,39 @@
     rect(ctx, '#80f0ff', 0, 2, 16, 1);
     rect(ctx, '#0c2438', 0, 3, 16, 1);
   });
+  // Galaxy amethyst starlight rock with glowing cyan/magenta rim
+  function galaxyRock(ctx) {
+    rect(ctx, '#281658', 0, 0, 16, 16);
+    rect(ctx, '#160c38', 0, 15, 16, 1); rect(ctx, '#160c38', 15, 0, 1, 16);
+    specks(ctx, '#5c38a8', [[2, 4], [7, 3], [12, 6], [4, 11], [10, 10], [13, 13]]);
+    specks(ctx, '#68f8ff', [[3, 9], [11, 4]]);
+    specks(ctx, '#ff78e8', [[8, 12], [13, 9]]);
+  }
+  tile('ground.galaxy', galaxyRock);
+  tile('ground.top.galaxy', function (ctx) {
+    galaxyRock(ctx);
+    rect(ctx, '#b868ff', 0, 0, 16, 3);
+    rect(ctx, '#70f8ff', 0, 0, 16, 1);
+    rect(ctx, '#fcfcff', 0, 1, 16, 1);
+    rect(ctx, '#160c38', 0, 3, 16, 1);
+    specks(ctx, '#ffe878', [[3, 0], [11, 1]]);
+  });
+  // Nebula obsidian-plum temple stone with radiant rose-gold trim
+  function nebulaRock(ctx) {
+    rect(ctx, '#381048', 0, 0, 16, 16);
+    rect(ctx, '#1c0628', 0, 0, 16, 1); rect(ctx, '#1c0628', 0, 8, 16, 1);
+    rect(ctx, '#1c0628', 0, 0, 1, 8); rect(ctx, '#1c0628', 8, 9, 1, 7);
+    rect(ctx, '#782888', 1, 1, 7, 1); rect(ctx, '#782888', 9, 9, 6, 1);
+    specks(ctx, '#ff70d8', [[4, 5], [12, 12]]);
+    specks(ctx, '#ffe068', [[11, 4], [5, 13]]);
+  }
+  tile('ground.nebula', nebulaRock);
+  tile('ground.top.nebula', function (ctx) {
+    nebulaRock(ctx);
+    rect(ctx, '#ff68d0', 0, 0, 16, 2);
+    rect(ctx, '#ffe878', 0, 2, 16, 1);
+    rect(ctx, '#1c0628', 0, 3, 16, 1);
+  });
 
   // ---------------- brick ----------------
   function brick(ctx, base, light, dark, mortar) {
@@ -204,6 +237,8 @@
   tile('brick.venuscore', function (ctx) { brick(ctx, '#683850', '#c89048', '#301428', '#1c0c18'); });
   tile('brick.ocean', function (ctx) { brick(ctx, '#c86878', '#f0a0b0', '#883848', '#28141c'); });
   tile('brick.underwater', function (ctx) { brick(ctx, '#246888', '#50a8c8', '#143850', '#0a1c2c'); });
+  tile('brick.galaxy', function (ctx) { brick(ctx, '#5c30b8', '#a078ff', '#321870', '#160c30'); });
+  tile('brick.nebula', function (ctx) { brick(ctx, '#982888', '#ff78d8', '#501048', '#240828'); });
 
   // ---------------- question block: 4 frames of shimmer ----------------
   var QMARK = [
@@ -342,6 +377,14 @@
   tile('treetop.mid.underwater', function (ctx) { hoverPad(ctx, false, false, '#287898', '#80e8ff', '#ff78a0'); });
   tile('treetop.right.underwater', function (ctx) { hoverPad(ctx, false, true, '#287898', '#80e8ff', '#ff78a0'); });
   tile('treetop.single.underwater', function (ctx) { hoverPad(ctx, true, true, '#287898', '#80e8ff', '#ff78a0'); });
+  tile('treetop.left.galaxy', function (ctx) { hoverPad(ctx, true, false, '#4c2898', '#b8f8ff', '#ff68e8'); });
+  tile('treetop.mid.galaxy', function (ctx) { hoverPad(ctx, false, false, '#4c2898', '#b8f8ff', '#ff68e8'); });
+  tile('treetop.right.galaxy', function (ctx) { hoverPad(ctx, false, true, '#4c2898', '#b8f8ff', '#ff68e8'); });
+  tile('treetop.single.galaxy', function (ctx) { hoverPad(ctx, true, true, '#4c2898', '#b8f8ff', '#ff68e8'); });
+  tile('treetop.left.nebula', function (ctx) { hoverPad(ctx, true, false, '#882078', '#ffe888', '#60f8ff'); });
+  tile('treetop.mid.nebula', function (ctx) { hoverPad(ctx, false, false, '#882078', '#ffe888', '#60f8ff'); });
+  tile('treetop.right.nebula', function (ctx) { hoverPad(ctx, false, true, '#882078', '#ffe888', '#60f8ff'); });
+  tile('treetop.single.nebula', function (ctx) { hoverPad(ctx, true, true, '#882078', '#ffe888', '#60f8ff'); });
   tile('trunk', function (ctx) {
     rect(ctx, BLACK, 4, 0, 8, 16);
     rect(ctx, '#a06830', 5, 0, 6, 16);
@@ -388,6 +431,19 @@
   }
   tile('lava.ocean', whirlpool, 3);
   tile('lava.underwater', whirlpool, 3);
+  function plasmaVoid(ctx, f) {
+    rect(ctx, '#a818f8', 0, 0, 16, 16);
+    rect(ctx, '#480890', 0, 9, 16, 7);
+    for (var x = 0; x < 16; x++) {
+      var h = 3 + Math.round(1.6 * Math.sin((x + f * 5) * 0.6));
+      rect(ctx, '#fcf8ff', x, 0, 1, Math.max(1, h - 1));
+      rect(ctx, '#ff68e8', x, Math.max(1, h - 1), 1, 2);
+    }
+    specks(ctx, '#70f8ff', [[(2 + f * 5) % 16, 7], [(9 + f * 4) % 16, 11], [(13 + f * 3) % 16, 6]]);
+    specks(ctx, '#1c0440', [[(5 + f * 3) % 16, 13], [(11 + f * 5) % 16, 14]]);
+  }
+  tile('lava.galaxy', plasmaVoid, 3);
+  tile('lava.nebula', plasmaVoid, 3);
 
   // ---------------- bridge ----------------
   tile('bridge', function (ctx) {

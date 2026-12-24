@@ -147,6 +147,11 @@
         for (var m = 1; m <= 18; m++) game.beaten[String(m)] = true;
         game.saveSession('map', { sel: 18 });
         G.scenes.go('map', { sel: 18 });
+      } else if (w === 6) {
+        game.unlocked = 24;
+        for (var g = 1; g <= 23; g++) game.beaten[String(g)] = true;
+        game.saveSession('map', { sel: 23 });
+        G.scenes.go('map', { sel: 23 });
       } else {
         game.unlocked = 1;
         game.saveSession('map', { sel: 0 });
@@ -225,6 +230,13 @@
         game.saveSession('map', { sel: 18 });
         G.events.emit('oceanSplashdown');
         G.scenes.go('rocket', { mode: 'ocean' });
+        return;
+      }
+      if (id === '23') {
+        game.unlocked = Math.max(game.unlocked, 24);
+        game.saveSession('map', { sel: 23 });
+        G.events.emit('galaxyLaunch');
+        G.scenes.go('rocket', { mode: 'galaxy' });
         return;
       }
       game.clearSession();

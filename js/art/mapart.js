@@ -385,4 +385,81 @@
     rect(ctx, '#ffe888', 14, 22, 4, 8);
     rect(ctx, '#38c0e0', 0, 29, 32, 3);
   });
+
+  // ---- Galaxy World icons (levels 24-33) ----
+  def('galaxypad', 16, 16, function (ctx, f) {
+    disc(ctx, '#000', 8, 8, 7);
+    disc(ctx, '#481888', 8, 8, 6);
+    disc(ctx, f ? '#ff78f0' : '#a848ff', 8, 8, 4.2);
+    disc(ctx, f ? '#fcfcff' : '#68f8ff', 8, 8, f ? 2.2 : 1.6);
+  }, 2);
+  def('level24', 16, 16, function (ctx) {                // Starlight Launch
+    disc(ctx, BLACK, 8, 8, 7);
+    disc(ctx, '#281060', 8, 8, 6);
+    rect(ctx, '#fcfcfc', 7, 3, 2, 10); rect(ctx, '#fcfcfc', 3, 7, 10, 2);
+    rect(ctx, '#70f8ff', 5, 5, 6, 6); rect(ctx, '#ffe878', 7, 7, 2, 2);
+  });
+  def('level25', 16, 16, function (ctx) {                // Ringed Belt
+    rect(ctx, '#ff78e8', 0, 7, 16, 2);
+    disc(ctx, BLACK, 8, 8, 5.5);
+    disc(ctx, '#6830d8', 8, 8, 4.5);
+    rect(ctx, '#68f8ff', 4, 6, 8, 2);
+    rect(ctx, '#ffe878', 1, 8, 14, 1);
+  });
+  def('level26', 16, 16, function (ctx) {                // Comet Highway
+    disc(ctx, '#180838', 8, 8, 7);
+    rect(ctx, '#68f8ff', 2, 9, 8, 2); rect(ctx, '#ff78e8', 4, 6, 6, 2);
+    disc(ctx, '#fcfcff', 11, 6, 3); disc(ctx, '#ffe878', 11, 6, 1.8);
+  });
+  def('level27', 16, 16, function (ctx) {                // Crystal Nebula
+    disc(ctx, '#280840', 8, 8, 7);
+    rect(ctx, '#ff78e8', 6, 2, 4, 12); rect(ctx, '#ffb8ff', 7, 3, 2, 9);
+    rect(ctx, '#68f8ff', 3, 6, 3, 6); rect(ctx, '#68f8ff', 10, 5, 3, 7);
+  });
+  def('level28', 16, 16, function (ctx) {                // Twin Moons
+    disc(ctx, BLACK, 6, 9, 5); disc(ctx, '#d8c8ff', 6, 9, 4); disc(ctx, '#fcfcff', 5, 8, 2);
+    disc(ctx, BLACK, 11, 5, 4); disc(ctx, '#70f8ff', 11, 5, 3); disc(ctx, '#fcfcff', 10, 4, 1.2);
+  });
+  def('level29', 16, 16, function (ctx) {                // Meteor Canyon
+    rect(ctx, '#280840', 0, 0, 16, 16);
+    rect(ctx, '#ff58a8', 0, 12, 16, 4); rect(ctx, '#ffe878', 0, 11, 16, 1);
+    disc(ctx, BLACK, 8, 6, 4.5); disc(ctx, '#b840c8', 8, 6, 3.5);
+    rect(ctx, '#ff9848', 4, 2, 3, 2);
+  });
+  def('level30', 16, 16, function (ctx) {                // Aurora Spire
+    rect(ctx, '#140634', 0, 0, 16, 16);
+    rect(ctx, '#50f8e8', 1, 2, 3, 12); rect(ctx, '#ff70e0', 12, 2, 3, 12);
+    rect(ctx, BLACK, 5, 2, 6, 13); rect(ctx, '#a048f8', 6, 3, 4, 11);
+    rect(ctx, '#ffe878', 7, 1, 2, 3);
+  });
+  def('level31', 16, 16, function (ctx) {                // Black Hole Edge
+    disc(ctx, '#ff78e8', 8, 8, 7.5);
+    disc(ctx, '#ffe878', 8, 8, 6);
+    disc(ctx, '#68f8ff', 8, 8, 4.8);
+    disc(ctx, '#000000', 8, 8, 3.5);
+  });
+  def('level32', 16, 16, function (ctx) {                // Supernova Run
+    rect(ctx, '#ff50c8', 7, 0, 2, 16); rect(ctx, '#ff50c8', 0, 7, 16, 2);
+    rect(ctx, '#68f8ff', 3, 3, 10, 10);
+    disc(ctx, '#ffe840', 8, 8, 4.5); disc(ctx, '#fcfcfc', 8, 8, 2.2);
+  });
+  def('level33', 32, 32, function (ctx) {                // Galaxy Core (32x32 grand cosmic citadel!)
+    function starSpire(x, top) {
+      rect(ctx, BLACK, x, top, 8, 30 - top);
+      rect(ctx, '#421688', x + 1, top + 1, 6, 28 - top);
+      rect(ctx, '#a848ff', x + 1, top + 1, 2, 28 - top);
+      rect(ctx, '#68f8ff', x + 3, top + 3, 2, 5);
+      rect(ctx, '#ffe878', x + 2, top - 2, 4, 2);
+    }
+    starSpire(2, 5); starSpire(22, 5);
+    rect(ctx, BLACK, 8, 9, 16, 21);
+    rect(ctx, '#2c0e60', 9, 10, 14, 19);
+    rect(ctx, '#ff78e8', 9, 10, 14, 2);
+    // radiant supernova dome + portal
+    disc(ctx, BLACK, 16, 7, 6); disc(ctx, '#ffe860', 16, 7, 5); disc(ctx, '#fcfcfc', 14, 5, 2);
+    rect(ctx, BLACK, 11, 17, 10, 13);
+    rect(ctx, '#a820f0', 12, 18, 8, 12);
+    rect(ctx, '#68f8ff', 14, 21, 4, 9);
+    rect(ctx, '#ff78e8', 0, 29, 32, 3);
+  });
 })();
