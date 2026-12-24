@@ -14,9 +14,16 @@
  * picture and sound that are already shared. Tools only do anything when the host taps,
  * so they cost nothing while nobody is using them.
  *
- * Adding a tool: add a button to #tools in index.html (data-tool="name") and a function
- * to TOOLS below: name: function (x, y, tx, ty, first) { ... } where x,y are world
- * pixels, tx,ty the tile, and first is true for the tap itself (false while dragging).
+ * More tools live in js/net/tools-fun.js (springs, booms, coin rain ...).
+ *
+ * Two kinds of tool:
+ *   TAP tools      pick the button, then tap (or drag on) the game screen.
+ *                  index.html:  <button data-tool="name">   here: G.tools.tap.name =
+ *                  function (level, x, y, tx, ty, first) { ... }   x,y = world pixels,
+ *                  tx,ty = the tile, first = true for the tap itself (false while dragging).
+ *   INSTANT tools  happen the moment the button is pressed.
+ *                  index.html:  <button data-do="name">     here: G.tools.instant.name =
+ *                  function (level, button) { ... }
  */
 (function () {
   'use strict';
@@ -112,6 +119,7 @@
   // ------------------------------------------------------------------
   // the tools: fn(level, x, y, tx, ty, first)
   // ------------------------------------------------------------------
+  var ACTIONS = {};               // instant tools: fn(level, button). Filled in by tools-fun.js
   var TOOLS = {
     gift: function (L, x, y, tx, ty, first) {
       if (!first) return;
@@ -291,7 +299,22 @@
   });
 
   bar.addEventListener('click', function (e) {
-    var b = e.target && e.target.closest ? e.target.closest('[data-tool]') : null;
+    var target = e.target && e.target.closest ? e.target : null;
+    if (!target) return;
+    // An instant tool: do it right now.
+    var doer = target.closest('[data-do]');
+    if (doer) {
+      var L = level(), fn = ACTIONS[doer.getAttribute('data-do')];
+      if (L && fn) {
+        if (placedLevel !== L) { placedLevel = L; placed = {}; }
+        G.util.safe('tool ' + doer.getAttribute('data-do'), fn, null, [L, doer]);
+        doer.classList.add('hit');
+        setTimeout(function () { doer.classList.remove('hit'); }, 180);
+      }
+      return;
+    }
+    // A tap tool: remember it for the next tap on the game screen.
+    var b = target.closest('[data-tool]');
     if (!b) return;
     tool = b.getAttribute('data-tool');
     refresh();
@@ -311,6 +334,13 @@
 
   G.tools = {
     isOn: function () { return on; },
-    current: function () { return tool; }
+    current: function () { return tool; },
+    tap: TOOLS,
+    instant: ACTIONS,
+    // handy bits for tool makers
+    say: say,
+    puff: puff,
+    isAir: isAir,
+    tileIsOccupied: tileIsOccupied
   };
 })();
