@@ -1733,6 +1733,9 @@
         var fr = G.sprites.frameAt(mb.def.spr, mb.age, 6);
         var ok = G.sprites.draw(ctx, mb.def.spr, Math.round(mb.x), Math.round(mb.y), { flipX: mb.dir < 0, frame: fr });
         if (!ok) { ctx.fillStyle = mb.def.col; ctx.fillRect(Math.round(mb.x), Math.round(mb.y), mb.def.w, mb.def.h); }
+        if (G.christmas && G.christmas.enabled) {
+          G.christmas.drawSantaHat(ctx, mb.x + mb.def.w / 2, mb.y + 1, { scale: Math.max(0.85, Math.min(2.2, mb.def.w / 14)), flipX: mb.dir < 0, t: s.t });
+        }
       }
       if (s.frozen) {
         ctx.fillStyle = 'rgba(128, 240, 255, 0.35)';
@@ -1746,6 +1749,9 @@
       var nm = hero + (Math.abs(cl.vx) > 8 ? '.walk' : '.stand');
       if (!G.sprites.draw(ctx, nm, Math.round(cl.x), Math.round(cl.y), { flipX: cl.dir < 0, alpha: 0.85, frame: Math.floor(cl.age * 8) % 2 })) {
         ctx.fillStyle = '#40ff90'; ctx.fillRect(Math.round(cl.x), Math.round(cl.y), 12, 15);
+      }
+      if (G.christmas && G.christmas.enabled) {
+        G.christmas.drawSantaHat(ctx, cl.x + 6, cl.y + 1, { scale: 0.9, flipX: cl.dir < 0, t: s.t });
       }
     });
     if (s.helpers && G.helpers && G.helpers.drawBuddy) {
@@ -1769,6 +1775,9 @@
     }
     if (!G.sprites.draw(ctx, pName, Math.round(p.x), Math.round(p.y), { flipX: p.dir < 0, scale: sc, frame: Math.floor(s.t * 10) % 2 })) {
       ctx.fillStyle = '#f8d830'; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.w, p.h);
+    }
+    if (G.christmas && G.christmas.enabled) {
+      G.christmas.drawSantaHat(ctx, p.x + p.w / 2, p.y + 1, { scale: Math.max(0.9, sc * 0.9), flipX: p.dir < 0, t: s.t });
     }
     if (p.slashT > 0) {
       var slx = p.dir > 0 ? p.x + p.w : p.x - 16 * sc;
@@ -1841,6 +1850,9 @@
     }
 
     ctx.restore();
+    if (G.christmas && G.christmas.enabled) {
+      G.christmas.drawOverlay(ctx, s.t, { snowCount: 28, lightsY: barHeight(s) - 1 });
+    }
     drawToolbar(s, ctx);
 
     // Tiny status chips at bottom-left

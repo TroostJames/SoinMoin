@@ -394,6 +394,13 @@
         ctx.fillRect(Math.round(sx - r * 0.45), Math.round(sy - r * 0.45), 2, 2);
         ctx.restore();
       }
+      if (G.christmas && G.christmas.enabled) {
+        G.christmas.drawSantaHat(ctx, this.cx - cam.ox, this.y - cam.oy + Math.round(sc), {
+          scale: Math.max(0.9, sc * 0.9),
+          flipX: this.facing < 0,
+          t: this.age
+        });
+      }
     }
 
     drawSword(ctx, cam) {

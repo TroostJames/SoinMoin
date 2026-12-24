@@ -107,8 +107,22 @@
     ]
   };
 
+  var XMAS_LINES = [
+    "MERRY CHRISTMAS!",
+    "HO HO HO! :)",
+    "LET IT SNOW!",
+    "NICE SANTA HAT!",
+    "BEST XMAS EVER!"
+  ];
+
   var lastLine = {};
   function pickLine(cat) {
+    if (cat === 'idle' && G.christmas && G.christmas.enabled && Math.random() < 0.55) {
+      return XMAS_LINES[Math.floor(Math.random() * XMAS_LINES.length)];
+    }
+    if (cat === 'greet' && G.christmas && G.christmas.enabled && Math.random() < 0.5) {
+      return "MERRY XMAS! I'M VERITY!";
+    }
     if (cat === 'idle' && Math.random() < 0.25) {
       var hero = String((G.game && G.game.hero) || 'soin').toUpperCase();
       return 'HI ' + hero + '! :)';
@@ -234,6 +248,10 @@
       var sa = age * 4;
       ctx.fillRect(Math.round(x + Math.cos(sa) * (r + 3)), Math.round(y + Math.sin(sa) * (r + 3)), 2, 2);
       ctx.fillRect(Math.round(x - Math.cos(sa) * (r + 3)), Math.round(y - Math.sin(sa) * (r + 3)), 1, 1);
+    }
+
+    if (G.christmas && G.christmas.enabled && !opts.noHat) {
+      G.christmas.drawSantaHat(ctx, x, y - r + 1, { scale: Math.max(0.65, r / 7.5), t: age });
     }
 
     ctx.restore();

@@ -225,8 +225,26 @@
       }
       var name = this.spriteBase + '.walk';
       var flipY = !this.alive;
-      if (this.drawSprite(ctx, cam, name, { frame: G.sprites.frameAt(name, t, 6), flipX: flipX, flipY: flipY })) return;
+      if (this.drawSprite(ctx, cam, name, { frame: G.sprites.frameAt(name, t, 6), flipX: flipX, flipY: flipY })) {
+        if (this.alive && G.christmas && G.christmas.enabled) {
+          G.christmas.drawSantaHat(ctx, this.cx - cam.ox, this.y - cam.oy, {
+            scale: Math.max(0.85, Math.min(2.2, this.w / 14)),
+            flipX: flipX,
+            t: t,
+            phase: this.x * 0.05
+          });
+        }
+        return;
+      }
       this.drawBox(ctx, cam);
+      if (this.alive && G.christmas && G.christmas.enabled) {
+        G.christmas.drawSantaHat(ctx, this.cx - cam.ox, this.y - cam.oy, {
+          scale: Math.max(0.85, Math.min(2.2, this.w / 14)),
+          flipX: flipX,
+          t: t,
+          phase: this.x * 0.05
+        });
+      }
     }
   };
 

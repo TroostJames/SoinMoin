@@ -24,6 +24,7 @@
   var MINI_X = 56, MINI_Y = 184, MINI_W = 144, MINI_H = 11;
   var BOSS_X = 56, BOSS_Y = 197, BOSS_W = 144, BOSS_H = 11;
   var MOD_X = 56, MOD_Y = 210, MOD_W = 144, MOD_H = 11;
+  var SET_X = 185, SET_Y = 2, SET_W = 68, SET_H = 15;
   var RAINBOW = ['#ff3868', '#ff9820', '#ffe838', '#40f080', '#38d8ff', '#a858ff'];
 
   function drawHeroBox(ctx, i, x, y) {
@@ -59,6 +60,8 @@
       this.focus = 'world'; // 'world' | 'crazy' | 'mini'
       this.confirmEarth = false;
       this.confirmSel = 1; // 0 = YES, 1 = NO
+      this.settingsOpen = false;
+      this.settingsRow = 0; // 0 = Verity, 1 = AI Helpers, 2 = Christmas Mode, 3 = Done
       this.t = 0;
       var self = this;
       this._confirmEarthChoice = function (yes) {
@@ -86,11 +89,58 @@
           }
           return;
         }
-        // Top-right AI helper toggle & 1-4 count selector + top-left Verity ON/OFF toggle
-        if (G.helpers && G.helpers.handleTitleTap && G.helpers.handleTitleTap(pt.x, pt.y)) {
+        if (self.settingsOpen) {
+          if (G.audio && G.audio.unlock) G.audio.unlock();
+          // Row 0: Verity toggle (y 62..88)
+          if (pt.y >= 62 && pt.y <= 88 && pt.x >= 26 && pt.x <= 230) {
+            self.settingsRow = 0;
+            if (G.verity) { G.verity.toggle(); G.audio.sfx(G.verity.enabled ? 'powerup' : 'select'); }
+            return;
+          }
+          // Row 1: AI Helpers toggle + [-] count [+] (y 94..122)
+          if (pt.y >= 94 && pt.y <= 122 && pt.x >= 26 && pt.x <= 230) {
+            self.settingsRow = 1;
+            if (G.helpers) {
+              if (pt.x >= 170 && pt.x <= 189) {
+                G.helpers.setEnabled(true);
+                G.helpers.setCount(G.helpers.count - 1);
+                G.audio.sfx('select');
+              } else if (pt.x >= 205 && pt.x <= 226) {
+                G.helpers.setEnabled(true);
+                G.helpers.setCount(G.helpers.count + 1);
+                G.audio.sfx('powerup');
+              } else {
+                G.helpers.toggle();
+                G.audio.sfx(G.helpers.enabled ? 'powerup' : 'select');
+              }
+            }
+            return;
+          }
+          // Row 2: Christmas Mode toggle (y 128..154)
+          if (pt.y >= 128 && pt.y <= 154 && pt.x >= 26 && pt.x <= 230) {
+            self.settingsRow = 2;
+            if (G.christmas) { G.christmas.toggle(); G.audio.sfx(G.christmas.enabled ? 'confetti' : 'select'); }
+            return;
+          }
+          // Row 3: DONE button (y 166..198)
+          if (pt.y >= 166 && pt.y <= 198 && pt.x >= 76 && pt.x <= 180) {
+            self.settingsOpen = false;
+            G.audio.sfx('confirm');
+            return;
+          }
+          // Tap outside dialog closes Settings
+          if (pt.x < 22 || pt.x > 234 || pt.y < 28 || pt.y > 212) {
+            self.settingsOpen = false;
+            G.audio.sfx('select');
+          }
           return;
         }
-        if (G.verity && G.verity.handleTitleTap && G.verity.handleTitleTap(pt.x, pt.y)) {
+        // Top-right SETTINGS button
+        if (pt.y >= SET_Y - 2 && pt.y <= SET_Y + SET_H + 3 && pt.x >= SET_X - 3 && pt.x <= SET_X + SET_W + 3) {
+          if (G.audio && G.audio.unlock) G.audio.unlock();
+          self.settingsOpen = true;
+          self.settingsRow = 0;
+          G.audio.sfx('pause');
           return;
         }
         // Tap/click the glowing CRAZY LAND button -> jump right in!
@@ -155,6 +205,12 @@
       this._onKeyDown = function (e) {
         if (G.scenes.current !== self || G.scenes.currentName !== 'title') return;
         if (self.confirmEarth) return;
+        if (self.settingsOpen && e.key === 'Escape') {
+          if (e.preventDefault) e.preventDefault();
+          self.settingsOpen = false;
+          if (G.audio && G.audio.sfx) G.audio.sfx('select');
+          return;
+        }
         if ((e.key === 'h' || e.key === 'H') && G.helpers) {
           if (e.preventDefault) e.preventDefault();
           G.helpers.toggle();
@@ -165,6 +221,11 @@
           G.verity.toggle();
           if (G.audio && G.audio.unlock) G.audio.unlock();
           if (G.audio && G.audio.sfx) G.audio.sfx(G.verity.enabled ? 'powerup' : 'select');
+        } else if ((e.key === 'c' || e.key === 'C') && G.christmas) {
+          if (e.preventDefault) e.preventDefault();
+          G.christmas.toggle();
+          if (G.audio && G.audio.unlock) G.audio.unlock();
+          if (G.audio && G.audio.sfx) G.audio.sfx(G.christmas.enabled ? 'confetti' : 'select');
         }
       };
       var canvas = document.getElementById('game');
@@ -179,6 +240,33 @@
     },
     update: function (dt) {
       this.t += dt;
+      if (this.settingsOpen) {
+        if (G.input.pressed('up')) { this.settingsRow = (this.settingsRow + 3) % 4; G.audio.sfx('select'); return; }
+        if (G.input.pressed('down')) { this.settingsRow = (this.settingsRow + 1) % 4; G.audio.sfx('select'); return; }
+        if (G.input.pressed('left') || G.input.pressed('right')) {
+          var delta = G.input.pressed('right') ? 1 : -1;
+          if (this.settingsRow === 0 && G.verity) {
+            G.verity.toggle(); G.audio.sfx(G.verity.enabled ? 'powerup' : 'select');
+          } else if (this.settingsRow === 1 && G.helpers) {
+            G.helpers.setEnabled(true); G.helpers.setCount(G.helpers.count + delta); G.audio.sfx('select');
+          } else if (this.settingsRow === 2 && G.christmas) {
+            G.christmas.toggle(); G.audio.sfx(G.christmas.enabled ? 'confetti' : 'select');
+          }
+          return;
+        }
+        if (G.input.pressed('jump') || G.input.pressed('sword') || G.input.pressed('start')) {
+          if (this.settingsRow === 0 && G.verity) {
+            G.verity.toggle(); G.audio.sfx(G.verity.enabled ? 'powerup' : 'select');
+          } else if (this.settingsRow === 1 && G.helpers) {
+            G.helpers.toggle(); G.audio.sfx(G.helpers.enabled ? 'powerup' : 'select');
+          } else if (this.settingsRow === 2 && G.christmas) {
+            G.christmas.toggle(); G.audio.sfx(G.christmas.enabled ? 'confetti' : 'select');
+          } else {
+            this.settingsOpen = false; G.audio.sfx('confirm');
+          }
+        }
+        return;
+      }
       if (this.confirmEarth) {
         if (G.input.pressed('left') || G.input.pressed('right') ||
             G.input.pressed('up') || G.input.pressed('down') ||
@@ -337,8 +425,14 @@
 
       var bob = Math.round(Math.sin(this.t * 3) * 2);
       G.text(ctx, 'SOIN & MOIN', G.W / 2, 22 + bob, '#f8d830', { align: 'center', scale: 3, shadow: '#000' });
+      var xmasOn = G.christmas && G.christmas.enabled;
+      if (xmasOn) {
+        G.christmas.drawTree(ctx, 26, 224, this.t);
+        G.christmas.drawLights(ctx, this.t, 0, { spacing: 18 });
+        G.text(ctx, '* MERRY CHRISTMAS! *', G.W / 2, 16, Math.floor(this.t * 4) % 2 === 0 ? '#ffe840' : '#ff4850', { align: 'center', shadow: '#000' });
+      }
       G.text(ctx, 'ADVENTURES', G.W / 2, 52, '#fff', { align: 'center', scale: 2, shadow: '#000' });
-      G.text(ctx, 'OH NO TOOK OIN! GO SAVE HER!', G.W / 2, 74, '#fff', { align: 'center', shadow: '#000' });
+      G.text(ctx, xmasOn ? 'HAPPY HOLIDAYS! SAVE OIN!' : 'OH NO TOOK OIN! GO SAVE HER!', G.W / 2, 74, xmasOn ? '#98ffc8' : '#fff', { align: 'center', shadow: '#000' });
 
       for (var i = 0; i < 2; i++) {
         var cx = 80 + i * 96, y = 136;
@@ -348,6 +442,9 @@
         var ok = G.sprites.draw(ctx, name + (picked ? '.walk' : '.stand'), cx - 24, y - 48 + hop, { scale: 3, frame: Math.floor(this.t * 6) % 2 });
         if (!ok) ok = G.sprites.draw(ctx, name + '.stand', cx - 24, y - 48 + hop, { scale: 3 });
         if (!ok) drawHeroBox(ctx, i, cx - 16, y - 32 + hop);
+        if (xmasOn) {
+          G.christmas.drawSantaHat(ctx, cx, y - 44 + hop, { scale: 2.6, t: this.t, phase: i * 1.4 });
+        }
         G.text(ctx, name.toUpperCase(), cx, 140, picked ? '#fff' : '#b0b0b0', { align: 'center', shadow: '#000' });
         if (picked && Math.floor(this.t * 3) % 2 === 0) G.text(ctx, '>', cx - 34, 140, '#fff', { shadow: '#000' });
       }
@@ -407,8 +504,87 @@
 
       G.text(ctx, G.input.touch ? 'TAP A MODE TO PLAY!' : 'UP/DOWN=MODE  ENTER=START', G.W / 2 - 6, 229, '#fff', { align: 'center', shadow: '#000' });
       G.text(ctx, 'V9', G.W - 5, G.H - 11, '#f8d830', { align: 'right', shadow: '#000' });
-      if (G.helpers && G.helpers.drawTitleWidget) G.helpers.drawTitleWidget(ctx, this.t);
-      if (G.verity && G.verity.drawTitleWidget) G.verity.drawTitleWidget(ctx, this.t);
+
+      // Gentle falling snow across the title screen when Christmas Mode is ON
+      if (xmasOn) G.christmas.drawSnow(ctx, this.t, { count: 36 });
+
+      // Single crisp top-right SETTINGS button (houses Verity, AI Helpers, and Christmas Mode!)
+      ctx.fillStyle = '#000';
+      ctx.fillRect(SET_X, SET_Y, SET_W, SET_H);
+      ctx.fillStyle = xmasOn ? '#ff4850' : '#f8d830';
+      ctx.fillRect(SET_X + 1, SET_Y + 1, SET_W - 2, SET_H - 2);
+      ctx.fillStyle = xmasOn ? '#184424' : '#182040';
+      ctx.fillRect(SET_X + 2, SET_Y + 2, SET_W - 4, SET_H - 4);
+      // Tiny golden gear icon
+      ctx.fillStyle = '#ffe840';
+      ctx.fillRect(SET_X + 6, SET_Y + 5, 5, 5);
+      ctx.fillRect(SET_X + 8, SET_Y + 4, 1, 7);
+      ctx.fillRect(SET_X + 5, SET_Y + 7, 7, 1);
+      ctx.fillStyle = xmasOn ? '#184424' : '#182040';
+      ctx.fillRect(SET_X + 7, SET_Y + 6, 3, 3);
+      G.text(ctx, 'SETTINGS', SET_X + 41, SET_Y + 4, '#fcfcfc', { align: 'center', shadow: '#000' });
+
+      if (this.settingsOpen) {
+        ctx.fillStyle = 'rgba(0,0,0,0.68)'; ctx.fillRect(0, 0, G.W, G.H);
+        ctx.fillStyle = '#000'; ctx.fillRect(22, 28, 212, 184);
+        ctx.fillStyle = xmasOn ? '#e02028' : '#f8d830'; ctx.fillRect(24, 30, 208, 180);
+        ctx.fillStyle = xmasOn ? '#102818' : '#141830'; ctx.fillRect(26, 32, 204, 176);
+        if (xmasOn) G.christmas.drawLights(ctx, this.t, 30, { x0: 26, w: 204, spacing: 18 });
+
+        G.text(ctx, 'SETTINGS', G.W / 2, 42, '#ffe840', { align: 'center', scale: 2, shadow: '#000' });
+
+        // Row 0: Verity ON/OFF
+        var vOn = !!(G.verity && G.verity.enabled);
+        var r0 = this.settingsRow === 0;
+        ctx.fillStyle = r0 ? '#ffe838' : '#404868'; ctx.fillRect(34, 64, 188, 24);
+        ctx.fillStyle = vOn ? '#2c2408' : '#181c30'; ctx.fillRect(35, 65, 186, 22);
+        if (G.drawVerity) G.drawVerity(ctx, 49, 76, { r: 6, age: this.t, happy: vOn, noAura: true });
+        G.text(ctx, 'VERITY', 62, 72, '#fff', { shadow: '#000' });
+        ctx.fillStyle = vOn ? '#20a038' : '#582028'; ctx.fillRect(172, 68, 44, 16);
+        G.text(ctx, vOn ? 'ON' : 'OFF', 194, 72, vOn ? '#ffe840' : '#d0c0c8', { align: 'center', shadow: '#000' });
+
+        // Row 1: AI Helpers ON/OFF + 1..4 count
+        var hOn = !!(G.helpers && G.helpers.enabled);
+        var hCnt = (G.helpers && G.helpers.count) || 1;
+        var r1 = this.settingsRow === 1;
+        ctx.fillStyle = r1 ? '#40f0ff' : '#404868'; ctx.fillRect(34, 95, 188, 24);
+        ctx.fillStyle = hOn ? '#0c2c34' : '#181c30'; ctx.fillRect(35, 96, 186, 22);
+        ctx.fillStyle = '#40f0ff'; ctx.fillRect(44, 102, 10, 10);
+        ctx.fillStyle = '#101828'; ctx.fillRect(46, 105, 2, 2); ctx.fillRect(50, 105, 2, 2);
+        G.text(ctx, 'AI HELPERS', 62, 103, '#fff', { shadow: '#000' });
+        if (hOn) {
+          ctx.fillStyle = '#146848'; ctx.fillRect(138, 99, 28, 16);
+          G.text(ctx, 'ON', 152, 103, '#80ffb8', { align: 'center', shadow: '#000' });
+          ctx.fillStyle = '#283858'; ctx.fillRect(170, 99, 17, 16);
+          G.text(ctx, '-', 178, 103, '#fff', { align: 'center', shadow: '#000' });
+          ctx.fillStyle = '#101828'; ctx.fillRect(189, 99, 16, 16);
+          G.text(ctx, String(hCnt), 197, 103, '#ffe840', { align: 'center', shadow: '#000' });
+          ctx.fillStyle = '#283858'; ctx.fillRect(207, 99, 17, 16);
+          G.text(ctx, '+', 215, 103, '#fff', { align: 'center', shadow: '#000' });
+        } else {
+          ctx.fillStyle = '#582028'; ctx.fillRect(172, 99, 44, 16);
+          G.text(ctx, 'OFF', 194, 103, '#d0c0c8', { align: 'center', shadow: '#000' });
+        }
+
+        // Row 2: Christmas Mode ON/OFF
+        var r2 = this.settingsRow === 2;
+        ctx.fillStyle = r2 ? '#ff4850' : '#404868'; ctx.fillRect(34, 126, 188, 24);
+        ctx.fillStyle = xmasOn ? '#381018' : '#181c30'; ctx.fillRect(35, 127, 186, 22);
+        // Tiny Santa hat icon (always shown so players recognize the row!)
+        ctx.fillStyle = '#e02028'; ctx.fillRect(43, 134, 10, 5); ctx.fillRect(45, 131, 6, 3);
+        ctx.fillStyle = '#fcfcfc'; ctx.fillRect(42, 139, 12, 2); ctx.fillRect(52, 133, 3, 3);
+        G.text(ctx, 'CHRISTMAS', 62, 134, xmasOn ? '#ffe840' : '#fff', { shadow: '#000' });
+        ctx.fillStyle = xmasOn ? '#c81c28' : '#582028'; ctx.fillRect(172, 130, 44, 16);
+        G.text(ctx, xmasOn ? 'ON' : 'OFF', 194, 134, xmasOn ? '#ffe840' : '#d0c0c8', { align: 'center', shadow: '#000' });
+
+        // Row 3: DONE button
+        var r3 = this.settingsRow === 3;
+        ctx.fillStyle = r3 ? '#60ff80' : '#000'; ctx.fillRect(82, 168, 92, 26);
+        ctx.fillStyle = r3 ? '#186838' : '#244030'; ctx.fillRect(84, 170, 88, 22);
+        G.text(ctx, 'DONE', G.W / 2, 177, '#fff', { align: 'center', shadow: '#000' });
+
+        G.text(ctx, 'H=AI  V=VERITY  C=XMAS', G.W / 2, 198, '#98b8a8', { align: 'center', shadow: '#000' });
+      }
 
       if (this.confirmEarth) {
         ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, G.W, G.H);

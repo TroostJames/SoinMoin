@@ -386,6 +386,9 @@
         ctx.fillStyle = '#40d8ff'; ctx.fillRect(136, 150, 84, 24);
         G.text(ctx, 'MENU', 178, 158, '#000', { align: 'center' });
       }
+      if (G.christmas && G.christmas.enabled) {
+        G.christmas.drawOverlay(ctx, st.t, { snowCount: 24, lightsY: 0 });
+      }
       if (this.paused) this.drawPause(ctx);
       ctx.restore();
     },
@@ -439,6 +442,9 @@
         G.text(ctx, 'NEXT >', W - 8, 224, '#80f8ff', { align: 'right', shadow: '#000' });
       } else {
         G.text(ctx, G.input.touch ? 'TAP A GAME TO PLAY!' : 'ARROWS + ENTER TO PLAY', W / 2, 224, '#40ff90', { align: 'center', shadow: '#000' });
+      }
+      if (G.christmas && G.christmas.enabled) {
+        G.christmas.drawOverlay(ctx, this.t, { snowCount: 22, lightsY: 0 });
       }
     },
 

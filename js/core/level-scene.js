@@ -932,6 +932,10 @@
         G.text(ctx, hlbl, Math.round(hx), Math.round(hy), this.onPipe.isExit ? '#40f0ff' : '#ffe840', { align: 'center', shadow: '#000' });
       }
 
+      if (G.christmas && G.christmas.enabled) {
+        G.christmas.drawOverlay(ctx, this.time, { snowCount: 30, lightsY: 0 });
+      }
+
       if (G.hud && G.hud.draw) G.util.safe('hud.draw', G.hud.draw, G.hud, [ctx, this]);
       else G.text(ctx, G.game.hero + '  @x' + G.game.lives, 8, 8, '#fff', { shadow: '#000' });
 

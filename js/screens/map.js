@@ -312,6 +312,10 @@
 
       this.drawHero(ctx, w);
 
+      if (G.christmas && G.christmas.enabled) {
+        G.christmas.drawOverlay(ctx, this.t, { snowCount: 28, lightsY: 0 });
+      }
+
       // info panel
       var lvl = G.levels.get(order[this.sel]);
       G.text(ctx, 'TITLE', 4, 4, '#fff', { shadow: '#000' });
@@ -342,6 +346,9 @@
         box(ctx, '#f8d830', x + 2, y + 2, 12, 14);
         box(ctx, '#f07818', x + 2, y, 12, 4);
         box(ctx, name === 'moin' ? '#20a020' : '#d82020', x + 2, y + 13, 12, 3);
+      }
+      if (G.christmas && G.christmas.enabled) {
+        G.christmas.drawSantaHat(ctx, x + 8, y + 1, { scale: 0.95, t: this.t });
       }
       ctx.restore();
       if (!m && Math.floor(this.t * 3) % 2 === 0 && this.auto == null) {

@@ -345,6 +345,9 @@
       ctx.fillStyle = st.hero === 'moin' ? '#20d050' : '#ff4040'; ctx.fillRect(-6, -15, 12, 15);
       ctx.fillStyle = '#ffe840'; ctx.fillRect(-5, -12, 10, 6);
     }
+    if (G.christmas && G.christmas.enabled) {
+      G.christmas.drawSantaHat(ctx, 0, -15, { scale: 0.95, t: st.t });
+    }
     if (p.slashT > 0) {
       ctx.fillStyle = '#ffffff'; ctx.fillRect(6, -18, 22, 6);
       ctx.fillStyle = '#80f8ff'; ctx.fillRect(8, -20, 18, 12);
@@ -722,6 +725,9 @@
         ctx.fillStyle = '#ff9820'; ctx.fillRect(136, 150, 84, 24);
         G.text(ctx, 'ARENA', 178, 158, '#000', { align: 'center' });
       }
+      if (G.christmas && G.christmas.enabled) {
+        G.christmas.drawOverlay(ctx, st.t, { snowCount: 26, lightsY: 0 });
+      }
       if (this.paused) this.drawPause(ctx);
       ctx.restore();
     },
@@ -773,6 +779,9 @@
         G.text(ctx, 'NEXT >', W - 8, 224, '#ffd080', { align: 'right', shadow: '#000' });
       } else {
         G.text(ctx, G.input.touch ? 'TAP A BOSS TO FIGHT!' : 'ARROWS + ENTER TO FIGHT', W / 2, 224, '#ff9840', { align: 'center', shadow: '#000' });
+      }
+      if (G.christmas && G.christmas.enabled) {
+        G.christmas.drawOverlay(ctx, this.t, { snowCount: 24, lightsY: 0 });
       }
     },
 

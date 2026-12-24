@@ -105,6 +105,11 @@
       if (angry) ctx.fillRect(tx2 + 1, mY + 3, 2, 2);
     }
 
+    // Giant festive Santa hat on Rock during Christmas Mode!
+    if (G.christmas && G.christmas.enabled) {
+      G.christmas.drawSantaHat(ctx, rx + w / 2, ry - 1, { scale: Math.max(1.3, w / 13), t: age });
+    }
+
     // Little warning "!" above head during telegraph shake
     if (state === 'warn' && G.text) {
       G.text(ctx, '!', rx + Math.round(w / 2), ry - 12, '#ffe840', { align: 'center', shadow: '#000' });

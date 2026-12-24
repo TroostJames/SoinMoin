@@ -249,10 +249,21 @@
         }
       }
 
+      var topHatY = sz ? sy : dy;
+      var xmasHat = G.christmas && G.christmas.enabled;
+      if (xmasHat) {
+        G.christmas.drawSantaHat(ctx, rx + w / 2, topHatY + 1, {
+          scale: Math.max(0.85, sc * 0.9),
+          flipX: !!opts.flipX,
+          t: t,
+          phase: idx * 1.1
+        });
+      }
+
       // Tiny color badge diamond above helper
       if (!opts.noTag) {
         var cx = rx + Math.round(w / 2);
-        var topY = sz ? sy : dy;
+        var topY = topHatY - (xmasHat ? 7 : 0);
         ctx.fillStyle = '#000';
         ctx.fillRect(cx - 2, topY - 6, 4, 4);
         ctx.fillStyle = col;

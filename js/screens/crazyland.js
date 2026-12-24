@@ -702,6 +702,9 @@
         ctx.fillRect(0, 0, W, H);
         G.text(ctx, 'WHOA! TRY AGAIN!', W / 2, 102, '#ff68a8', { align: 'center', scale: 2, shadow: '#000' });
       }
+      if (G.christmas && G.christmas.enabled) {
+        G.christmas.drawOverlay(ctx, this.t, { snowCount: 26, lightsY: 0 });
+      }
       if (this.paused) this.drawPause(ctx);
       ctx.restore();
     },
