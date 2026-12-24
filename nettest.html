@@ -33,6 +33,14 @@
   #dBig.bad { background: #c83030; font-size: 26px; }
   #dNote { white-space: pre-line; overflow-wrap: anywhere; }
   #dAgain { display: none; }
+  #voice { margin: 0 0 16px; padding: 12px; border: 3px solid #f8d830; border-radius: 6px; }
+  #voice[hidden] { display: none; }
+  #voice button { margin: 0 6px 10px 0; font-size: 17px; }
+  #voice ul { margin: 12px 0 0; }
+  .meter { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 14px; }
+  .meter span { flex: 0 0 11em; }
+  .meter i { flex: 1; height: 18px; border-radius: 4px; background: #303858; overflow: hidden; }
+  .meter i b { display: block; width: 100%; height: 100%; background: #40ff90; transform: scaleX(0); transform-origin: left; }
 </style>
 </head>
 <body>
@@ -48,6 +56,16 @@
       <button id="dGo">LINK</button></div>
   </div>
   <div id="dBig" role="status"></div>
+  <div id="voice" hidden>
+    <h2>TALKING</h2>
+    <p id="vHelp">Can the tablets carry your voices? Go into different rooms, then do this on both tablets:
+      listen to the music first, then turn on the microphone and talk to each other.</p>
+    <button id="vMusic">PLAY GAME MUSIC</button>
+    <button id="vMic">TURN ON MICROPHONE</button>
+    <div class="meter"><span>THIS TABLET HEARS</span><i><b id="vMine"></b></i></div>
+    <div class="meter"><span>FROM THE OTHER</span><i><b id="vTheirs"></b></i></div>
+    <ul id="vList"></ul>
+  </div>
   <ul id="dList"></ul>
   <p id="dNote"></p>
   <button id="dAgain">TRY AGAIN</button>
@@ -201,6 +219,7 @@
  *
  * Over the direct link there are two channels, like the real game would use:
  *   small     { k:'hi' }  { k:'ping', ts }  { k:'pong', ts }  { k:'ready' }  { k:'report', ... }
+ *             and the "k:'v-...'" messages explained at TALKING, further down
  *   pictures  { k:'go' }, then (binary) the pretend pictures, then { k:'sent', n }
  * Each channel keeps its own order, but one can overtake the other. That is why 'go' and
  * 'sent' travel with the pictures.
@@ -435,7 +454,7 @@
   function say(obj) { if (small && small.readyState === 'open') small.send(JSON.stringify(obj)); }
 
   function dropped() {
-    if (over) return;
+    if (over) { voiceDropped(); return; }
     if (!linked) return;          // the timer reports it
     over = true;
     tidy();
@@ -449,6 +468,7 @@
   function fromLink(msg) {
     switch (msg.k) {
       case 'hi': nowLinked(); return;
+      case 'v-want': case 'v-offer': case 'v-answer': case 'v-mic': voiceMessage(msg); return;
       case 'ping': say({ k: 'pong', ts: msg.ts }); return;
       case 'pong': (sending || receiving ? busyPings : quietPings).push(performance.now() - msg.ts); checkReady(); return;
       case 'ready': otherReady = true; maybeStart(); return;
@@ -561,6 +581,7 @@
     details();
     el('dAgain').style.display = 'inline-block';
     describePath();
+    showVoice();
   }
 
   // Which of the offered addresses ended up being used.
@@ -574,7 +595,249 @@
     }).catch(function () { /* only extra detail */ });
   }
 
+  // ------------------------------------------------------------------
+  // TALKING: can the same link carry voices?
+  //
+  // Shown once the link has been measured. The sound goes straight from tablet to tablet like
+  // everything else; it is never recorded and never touches the server. To make room for it the
+  // two browsers have to agree once more, and they do that over the link itself. Only the first
+  // device makes the offer, so that two offers can never cross:
+  //   { k:'v-want' }              second -> first: please make room for voices
+  //   { k:'v-offer', sdp }  { k:'v-answer', sdp }
+  //   { k:'v-mic', on, why }      my microphone went on or off, or would not start
+  // After that a microphone can go on and off as often as you like without asking again.
+  // ------------------------------------------------------------------
+  var LOUD_ENOUGH = 0.02;         // sound level (0 to 1) that counts as somebody talking
+  var ASK_WAIT_MS = 45000;        // how long to wait for somebody to tap "Allow"
+  var SILENCE_WAIT_MS = 15000;
+  var SMOOTH_MS = 5000;
+
+  var voiceShown = false, roomMade = false;
+  var voiceSender = null, mic = null, micSince = 0;
+  var otherMic = false, speaker = null;
+  var heardMe = false, heardThem = false;
+  var smooth = { before: 0, count: 0, longest: 0, last: 0, from: 0, done: false };
+  var vRows = {};
+
+  // One line in the talking list; saying it again replaces it. ok = null means "still waiting".
+  function vLine(key, ok, title, detail) {
+    var li = vRows[key];
+    if (!li) { li = vRows[key] = document.createElement('li'); el('vList').appendChild(li); }
+    li.className = ok === null ? '' : ok ? 'ok' : 'bad';
+    li.textContent = (ok === null ? '... ' : ok ? 'YES  ' : 'NO   ') + title;
+    if (detail) { var d = document.createElement('small'); d.textContent = detail; li.appendChild(d); }
+  }
+
+  // Why this page could not even ask for the microphone, or '' if it can.
+  function micProblem() {
+    if (!window.isSecureContext) return 'Browsers only allow the microphone on a secure (https) address. Open this page from your published address instead.';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'This browser does not let web pages use a microphone.';
+    var policy = document.permissionsPolicy || document.featurePolicy;
+    if (policy && policy.allowsFeature && !policy.allowsFeature('microphone')) {
+      return 'This website address does not let its pages use the microphone' + (window.top !== window ? ' (the page is inside a frame).' : '.');
+    }
+    return '';
+  }
+
+  function showVoice() {
+    if (voiceShown) return;
+    voiceShown = true;
+    el('voice').hidden = false;
+    var problem = micProblem();
+    if (problem) { el('vMic').disabled = true; vLine('mic', false, 'This tablet can use its microphone', problem); say({ k: 'v-mic', on: 0, why: problem }); }
+    requestAnimationFrame(countFrame);
+    setInterval(readLevels, 200);
+  }
+
+  function makeRoom() {
+    if (roomMade) return;
+    if (!first) { say({ k: 'v-want' }); return; }
+    roomMade = true;
+    try { useSender(pc.addTransceiver('audio', { direction: 'sendrecv' }).sender); } catch (e) { voiceBroke(e); return; }
+    listenForVoice();
+    pc.createOffer().then(function (d) {
+      return pc.setLocalDescription(d).then(function () { say({ k: 'v-offer', sdp: d.sdp }); });
+    }).catch(voiceBroke);
+  }
+
+  function voiceMessage(msg) {
+    switch (msg.k) {
+      case 'v-want': if (first) makeRoom(); return;
+      case 'v-offer':
+        if (first) return;
+        roomMade = true;
+        listenForVoice();
+        pc.setRemoteDescription({ type: 'offer', sdp: msg.sdp }).then(function () {
+          var way = pc.getTransceivers().filter(function (t) { return t.receiver.track.kind === 'audio'; })[0];
+          way.direction = 'sendrecv';
+          useSender(way.sender);
+          return pc.createAnswer();
+        }).then(function (d) {
+          return pc.setLocalDescription(d).then(function () { say({ k: 'v-answer', sdp: d.sdp }); });
+        }).catch(voiceBroke);
+        return;
+      case 'v-answer':
+        if (first) pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp }).catch(voiceBroke);
+        return;
+      case 'v-mic':
+        otherMic = !!msg.on;
+        if (heardThem) return;
+        if (msg.on) vLine('them', null, 'Voice from the other tablet', 'Its microphone is on. Say something over there.');
+        else if (msg.why) vLine('them', false, 'Voice from the other tablet', 'Its microphone did not start: ' + msg.why);
+        return;
+    }
+  }
+
+  function voiceBroke(err) { vLine('room', false, 'The link can carry voices', String(err && err.message || err)); }
+
+  function voiceDropped() {
+    if (!voiceShown || vRows.drop) return;
+    vLine('drop', false, 'The link stayed up while talking', 'It dropped, or the other tablet left this page.');
+    micOff();
+    el('vMic').disabled = true;
+  }
+
+  function useSender(sender) {
+    voiceSender = sender;
+    if (mic) sender.replaceTrack(mic.getAudioTracks()[0]).catch(voiceBroke);
+  }
+
+  function listenForVoice() {
+    pc.ontrack = function (ev) {
+      speaker = new Audio();
+      speaker.autoplay = true;
+      speaker.srcObject = new MediaStream([ev.track]);
+      speaker.play().catch(function (e) { vLine('play', false, 'This tablet can play the voice', String(e.message || e)); });
+    };
+  }
+
+  // ---- this tablet's microphone ----
+  function micOn() {
+    var asked = performance.now(), answered = false;
+    el('vMic').disabled = true;
+    vLine('mic', null, 'This tablet can use its microphone', 'If you are asked, tap Allow.');
+    var tooLong = setTimeout(function () {
+      if (!answered) micFailed('Nobody tapped Allow, or this browser cannot ask.');
+    }, ASK_WAIT_MS);
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (stream) {
+      answered = true;
+      clearTimeout(tooLong);
+      if (vRows.drop) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      mic = stream;
+      micSince = performance.now();
+      heardMe = false;
+      el('vMic').disabled = false;
+      el('vMic').textContent = 'TURN OFF MICROPHONE';
+      vLine('mic', true, 'This tablet can use its microphone', 'It took ' + Math.round(micSince - asked) + ' ms to start.');
+      vLine('me', null, 'This tablet hears you', 'Say something!');
+      if (voiceSender) useSender(voiceSender);
+      makeRoom();
+      say({ k: 'v-mic', on: 1 });
+    }, function (err) {
+      answered = true;
+      clearTimeout(tooLong);
+      var name = err && err.name || 'Error';
+      micFailed(name === 'NotAllowedError'
+        ? 'It was not allowed. Tap the icon left of the address, then Permissions, then Microphone. On a kids tablet a parent may have to allow it.'
+        : name === 'NotFoundError' ? 'No microphone was found.'
+        : name === 'NotReadableError' ? 'Another app may be using the microphone.' : 'The browser refused.',
+        name + ': ' + (err && err.message || ''));
+    });
+  }
+
+  function micFailed(why, small) {
+    el('vMic').disabled = false;
+    vLine('mic', false, 'This tablet can use its microphone', why + (small ? ' [' + small + ']' : ''));
+    say({ k: 'v-mic', on: 0, why: why });
+  }
+
+  function micOff() {
+    if (!mic) return;
+    mic.getTracks().forEach(function (t) { t.stop(); });     // really lets go of the microphone
+    mic = null;
+    if (voiceSender) voiceSender.replaceTrack(null).catch(function () { /* the link is gone */ });
+    el('vMic').textContent = 'TURN ON MICROPHONE';
+    say({ k: 'v-mic', on: 0 });
+  }
+
+  // ---- how loud is it, both ways, and how far behind ----
+  function readLevels() {
+    if (!roomMade || vRows.drop) return;
+    pc.getStats().then(function (stats) {
+      var me = 0, them = 0, wait = 0, trip = 0;
+      stats.forEach(function (x) {
+        if (x.type === 'media-source' && x.kind === 'audio') me = x.audioLevel || 0;
+        if (x.type === 'inbound-rtp' && x.kind === 'audio') {
+          them = x.audioLevel || 0;
+          if (x.jitterBufferEmittedCount) wait = x.jitterBufferDelay / x.jitterBufferEmittedCount * 1000;
+        }
+        if (x.type === 'candidate-pair' && x.nominated && x.currentRoundTripTime) trip = x.currentRoundTripTime * 1000;
+      });
+      if (!mic) me = 0;
+      if (!otherMic) them = 0;
+      meter('vMine', me);
+      meter('vTheirs', them);
+      if (mic && !heardMe) {
+        if (me > LOUD_ENOUGH) { heardMe = true; vLine('me', true, 'This tablet hears you', 'Watch the green bar move while you talk.'); }
+        else if (performance.now() - micSince > SILENCE_WAIT_MS) vLine('me', false, 'This tablet hears you', 'The microphone is on, but so far it only hears silence.');
+      }
+      if (!heardThem && them > LOUD_ENOUGH) {
+        heardThem = true;
+        vLine('them', true, 'Voice from the other tablet', 'It arrives about ' + Math.round(wait + trip / 2) + ' ms late, plus a little for the speaker. Can you hear it well?');
+      }
+    }).catch(function () { /* the link is closing */ });
+  }
+
+  // Quiet talking would hardly move a plain bar, so stretch the low end.
+  function meter(id, level) { el(id).style.transform = 'scaleX(' + Math.min(1, Math.sqrt(level) * 1.4).toFixed(2) + ')'; }
+
+  // ---- does the screen still run smoothly? Two seconds before anyone talks, five while they do. ----
+  function countFrame(now) {
+    if (smooth.done) return;
+    requestAnimationFrame(countFrame);
+    var talking = mic && heardThem;
+    if (!smooth.before || talking) {
+      if (!smooth.from) { smooth.from = smooth.last = now; smooth.count = 0; smooth.longest = 0; return; }
+      smooth.count++;
+      smooth.longest = Math.max(smooth.longest, now - smooth.last);
+      smooth.last = now;
+      if (now - smooth.from < (smooth.before ? SMOOTH_MS : 2000)) return;
+      var rate = Math.round(smooth.count * 1000 / (now - smooth.from));
+      smooth.from = 0;
+      if (!smooth.before) { smooth.before = Math.max(1, rate); return; }
+      smooth.done = true;
+      vLine('smooth', rate > smooth.before * 0.8 && smooth.longest < 150, 'The screen stays smooth while talking',
+        rate + ' pictures a second (' + smooth.before + ' before). Longest pause ' + Math.round(smooth.longest) + ' ms.');
+    } else smooth.from = 0;       // somebody stopped talking half-way: start counting again
+  }
+
+  // ---- the game's own music, to hear whether the microphone changes how it sounds ----
+  var MUSIC_FILES = ['js/core/namespace.js', 'js/core/audio.js', 'js/audio/synth.js', 'js/audio/music.js', 'js/audio/sfx.js'];
+  var musicLoading = false, musicPlaying = false;
+  function music() {
+    if (musicLoading) return;
+    if (window.G && G.audio) { playOrStop(); return; }
+    musicLoading = true;
+    var left = MUSIC_FILES.length;
+    MUSIC_FILES.forEach(function (src) {
+      var tag = document.createElement('script');
+      tag.src = src;
+      tag.async = false;          // keep them in order
+      tag.onload = function () { if (--left === 0) { musicLoading = false; playOrStop(); } };
+      tag.onerror = function () { vLine('music', false, 'The game music loads', src); };
+      document.body.appendChild(tag);
+    });
+  }
+  function playOrStop() {
+    musicPlaying = !musicPlaying;
+    G.audio.unlock();
+    if (musicPlaying) G.audio.playMusic('overworld'); else G.audio.stopMusic();
+    el('vMusic').textContent = musicPlaying ? 'STOP MUSIC' : 'PLAY GAME MUSIC';
+  }
+
   // ---- buttons ----
+  el('vMusic').onclick = music;
+  el('vMic').onclick = function () { if (mic) micOff(); else micOn(); };
   function go() {
     code = el('dCode').value.replace(/\D/g, '');
     if (code.length !== 4) { el('dCode').focus(); return; }
