@@ -103,7 +103,7 @@
   // No scrolling, zooming, text selection or long-press menus while playing.
   // (The play-together panel is ordinary HTML with text boxes, so it is left alone.)
   function inNetPanel(e) {
-    return !!(e.target && e.target.closest && e.target.closest('#net, #netbtn'));
+    return !!(e.target && e.target.closest && e.target.closest('#net, #netbtn, #toolbtn, #tools, #toolkinds'));
   }
   ['touchstart', 'touchmove', 'touchend'].forEach(function (type) {
     document.addEventListener(type, function (e) { if (!inNetPanel(e)) e.preventDefault(); }, { passive: false });

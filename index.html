@@ -106,6 +106,57 @@
   @media (orientation: portrait) {
     body.touch #netbtn { top: auto; right: auto; bottom: calc(244px + env(safe-area-inset-bottom)); left: calc(284px + env(safe-area-inset-left)); }
   }
+  /* HELPER TOOLS for the hosting player (js/net/tools.js). Shown on the host's device only. */
+  #toolbtn {
+    position: fixed; z-index: 5; display: flex; align-items: center; justify-content: center;
+    top: calc(80px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
+    width: 56px; height: 56px; border-radius: 50%; box-sizing: border-box; padding: 0;
+    border: 3px solid rgba(255,255,255,0.7); background: rgba(255,255,255,0.18);
+    color: #fff; font: bold 11px sans-serif; text-shadow: 0 1px 3px #000;
+    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  body.touch #toolbtn { top: calc(148px + env(safe-area-inset-top)); }
+  #toolbtn.on { border-color: #ffe840; color: #ffe840; background: rgba(248,216,48,0.3); }
+  #toolbtn[hidden], #tools[hidden], #toolkinds[hidden], #toolhint[hidden] { display: none; }
+  #tools {
+    position: fixed; z-index: 5; display: flex; flex-direction: column; gap: 8px;
+    right: calc(12px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  #tools button {
+    width: 96px; height: 52px; box-sizing: border-box; padding: 0;
+    border: 3px solid rgba(255,255,255,0.7); border-radius: 10px; background: rgba(48,80,200,0.55);
+    color: #fff; font: bold 15px monospace; text-shadow: 0 1px 3px #000;
+    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  #tools button.on { border-color: #ffe840; background: rgba(248,216,48,0.75); color: #000; text-shadow: none; }
+  #toolkinds {
+    position: fixed; z-index: 5; display: grid; grid-template-columns: repeat(2, 56px); gap: 6px;
+    left: calc(12px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  #toolkinds button {
+    width: 56px; height: 56px; box-sizing: border-box; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 3px solid rgba(255,255,255,0.5); border-radius: 10px; background: rgba(16,24,72,0.7);
+    color: #fff; font: bold 10px monospace;
+    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  #toolkinds button.on { border-color: #ffe840; background: rgba(248,216,48,0.55); }
+  #toolkinds canvas { width: 40px; height: 40px; image-rendering: pixelated; image-rendering: crisp-edges; pointer-events: none; }
+  #toolhint {
+    position: fixed; z-index: 5; right: calc(12px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom));
+    max-width: 150px; padding: 8px 10px; border: 3px solid #f8d830; border-radius: 6px;
+    background: rgba(16,24,72,0.92); color: #fff; font: bold 13px monospace; text-align: center;
+  }
+  /* While the toolbar is open the host is helping, not steering: hide his move / jump buttons. */
+  body.tooling #touch [data-action="left"], body.tooling #touch [data-action="right"],
+  body.tooling #touch [data-action="up"], body.tooling #touch [data-action="down"],
+  body.tooling #touch [data-action="jump"], body.tooling #touch [data-action="sword"],
+  body.tooling #touch [data-action="power"] { display: none !important; }
+  @media (orientation: portrait) {
+    body.touch #toolbtn { top: auto; right: auto; bottom: calc(244px + env(safe-area-inset-bottom)); left: calc(352px + env(safe-area-inset-left)); }
+    #tools { flex-direction: row; left: 0; right: 0; justify-content: center; bottom: calc(150px + env(safe-area-inset-bottom)); }
+    #toolkinds { grid-template-columns: repeat(6, 56px); left: 0; right: 0; justify-content: center; }
+  }
   #nettoast {
     position: fixed; z-index: 6; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
     max-width: 80%; padding: 8px 14px; border: 3px solid #f8d830; border-radius: 6px;
@@ -170,6 +221,17 @@
 
 <!-- PLAY TOGETHER (js/net/net.js + js/net/lobby.js) -->
 <button id="netbtn" type="button" aria-label="Play together">2P</button>
+<!-- Helper tools for the hosting player (js/net/tools.js) -->
+<button id="toolbtn" type="button" aria-label="Helper tools" hidden>TOOLS</button>
+<div id="tools" hidden>
+  <button type="button" data-tool="gift">GIFT</button>
+  <button type="button" data-tool="coins">COINS</button>
+  <button type="button" data-tool="zap">ZAP</button>
+  <button type="button" data-tool="bridge">BRIDGE</button>
+  <button type="button" data-tool="point">POINT</button>
+</div>
+<div id="toolkinds" hidden></div>
+<div id="toolhint" hidden>TOOLS WORK INSIDE A WORLD</div>
 <div id="nettoast" hidden></div>
 <div id="net" hidden>
   <div class="card">
@@ -315,6 +377,7 @@
 <script src="js/bosses/pack1.js"></script>
 <script src="js/screens/sandbox.js"></script>
 <script src="js/net/lobby.js"></script>
+<script src="js/net/tools.js"></script>
 
 <!-- 8. START (integrator) - must be last -->
 <script src="js/core/main.js"></script>
