@@ -90,6 +90,62 @@
   body.touch.dpad #touch [data-action="down"]  { left: calc(72px * var(--k, 1) + env(safe-area-inset-left)); bottom: calc(6px * var(--k, 1) + env(safe-area-inset-bottom)); }
 </style>
 <style>
+  /* PLAY TOGETHER: the round 2P button, its panel and pop-up messages (js/net/lobby.js). */
+  #netbtn {
+    position: fixed; z-index: 5; display: flex; align-items: center; justify-content: center;
+    top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
+    width: 56px; height: 56px; border-radius: 50%; box-sizing: border-box; padding: 0;
+    border: 3px solid rgba(255,255,255,0.7); background: rgba(255,255,255,0.18);
+    color: #fff; font: bold 20px sans-serif; text-shadow: 0 1px 3px #000;
+    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  body.touch #netbtn { top: calc(80px + env(safe-area-inset-top)); }
+  #netbtn.connecting, #netbtn.waiting { border-color: #ffe840; color: #ffe840; }
+  #netbtn.live { border-color: #40ff90; color: #40ff90; background: rgba(64,255,144,0.25); }
+  #netbtn.retrying { border-color: #ff9820; color: #ff9820; }
+  @media (orientation: portrait) {
+    body.touch #netbtn { top: auto; right: auto; bottom: calc(244px + env(safe-area-inset-bottom)); left: calc(284px + env(safe-area-inset-left)); }
+  }
+  #nettoast {
+    position: fixed; z-index: 6; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    max-width: 80%; padding: 8px 14px; border: 3px solid #f8d830; border-radius: 6px;
+    background: rgba(16,24,72,0.92); color: #fff; font: bold 16px monospace; text-align: center;
+    pointer-events: none;
+  }
+  #net {
+    position: fixed; z-index: 10; top: 0; left: 0; right: 0; bottom: 0; overflow: auto;
+    display: flex; background: rgba(0,0,0,0.82); touch-action: pan-y;
+    font: bold 16px monospace; color: #fff;
+  }
+  #net[hidden], #nettoast[hidden], #net [hidden] { display: none; }
+  #net .card {
+    margin: auto; width: 92%; max-width: 420px; box-sizing: border-box; padding: 14px 16px 16px;
+    background: #182048; border: 4px solid #f8d830; border-radius: 8px;
+  }
+  #net h2 { margin: 0 0 12px; font-size: 22px; text-align: center; color: #f8d830; letter-spacing: 1px; }
+  #net h3 { margin: 0 0 10px; font-size: 18px; text-align: center; }
+  #net button {
+    display: block; width: 100%; min-height: 52px; margin: 0 0 10px; padding: 8px 10px; box-sizing: border-box;
+    border: 3px solid #fff; border-radius: 6px; background: #3050c8; color: #fff;
+    font: bold 18px monospace; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  #net button.main { background: #28a848; }
+  #net button.quiet { background: #303858; border-color: #98a0c0; min-height: 44px; font-size: 16px; }
+  #net button:active { filter: brightness(1.3); }
+  #net label { display: block; margin: 0 0 10px; font-size: 14px; color: #c8d0f8; }
+  #net input {
+    display: block; width: 100%; margin-top: 4px; padding: 10px; box-sizing: border-box;
+    border: 3px solid #98a0c0; border-radius: 6px; background: #fff; color: #000;
+    font: bold 20px monospace; user-select: text; -webkit-user-select: text; touch-action: manipulation;
+  }
+  #net input:focus { outline: none; border-color: #f8d830; }
+  #net p { margin: 0 0 12px; line-height: 1.35; text-align: center; }
+  #net-status { font-size: 18px; color: #40ff90; }
+  #net-detail { font-size: 14px; color: #c8d0f8; }
+  #net-numbers { font-size: 12px; color: #98a0c0; min-height: 1em; }
+  #net-msg { color: #ff9060; min-height: 1.35em; margin-bottom: 0 !important; }
+</style>
+<style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body { display: flex; align-items: center; justify-content: center; }
   canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
@@ -110,6 +166,47 @@
   <div data-action="mute">&#9834;</div>
   <div data-action="bigger">+</div>
   <div data-action="smaller">&minus;</div>
+</div>
+
+<!-- PLAY TOGETHER (js/net/net.js + js/net/lobby.js) -->
+<button id="netbtn" type="button" aria-label="Play together">2P</button>
+<div id="nettoast" hidden></div>
+<div id="net" hidden>
+  <div class="card">
+    <h2>PLAY TOGETHER</h2>
+
+    <div data-view="home">
+      <button type="button" class="main" id="net-quick" data-act="quick" hidden></button>
+      <button type="button" data-act="host">HOST A GAME</button>
+      <button type="button" data-act="join">JOIN A GAME</button>
+      <button type="button" class="quiet" data-act="close">BACK TO GAME</button>
+    </div>
+
+    <div data-view="form" hidden>
+      <h3 id="net-formtitle">JOIN A GAME</h3>
+      <label>YOUR NAME
+        <input id="net-name" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next">
+      </label>
+      <label>ROOM NAME
+        <input id="net-room" type="text" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next">
+      </label>
+      <label>PASSWORD
+        <input id="net-pass" type="text" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go">
+      </label>
+      <button type="button" class="main" id="net-go" data-act="go">JOIN</button>
+      <button type="button" class="quiet" data-act="back">BACK</button>
+    </div>
+
+    <div data-view="live" hidden>
+      <p id="net-status"></p>
+      <p id="net-detail"></p>
+      <p id="net-numbers"></p>
+      <button type="button" class="main" data-act="close">BACK TO GAME</button>
+      <button type="button" class="quiet" id="net-leave" data-act="leave">LEAVE</button>
+    </div>
+
+    <p id="net-msg"></p>
+  </div>
 </div>
 
 <!--
@@ -133,6 +230,7 @@
 <script src="js/core/scenes.js"></script>
 <script src="js/core/level-scene.js"></script>
 <script src="js/core/builtins.js"></script>
+<script src="js/net/net.js"></script>
 <script src="js/levels/test.js"></script>
 
 <!-- 2. ART (task A) -->
@@ -216,6 +314,7 @@
 <script src="js/screens/bosses.js"></script>
 <script src="js/bosses/pack1.js"></script>
 <script src="js/screens/sandbox.js"></script>
+<script src="js/net/lobby.js"></script>
 
 <!-- 8. START (integrator) - must be last -->
 <script src="js/core/main.js"></script>

@@ -302,8 +302,10 @@
 
     var now = Date.now();
     var cooldown = opts.isGreet ? GREET_COOLDOWN_MS : (opts.cooldownMs != null ? opts.cooldownMs : VOICE_COOLDOWN_MS);
-    if (lastVoiceAt > 0 && (now - lastVoiceAt) < cooldown) return false;
+    if (!opts.remote && lastVoiceAt > 0 && (now - lastVoiceAt) < cooldown) return false;
     lastVoiceAt = now;
+    // Playing together: the other player hears Verity too.
+    if (!opts.remote && G.net && G.net.onSpeak) G.net.onSpeak(text, !!opts.isGreet);
 
     // Cancel any previous line so Verity never overlaps
     if (activeVoiceSrc) {
@@ -636,6 +638,10 @@
     pickLine: pickLine,
     say: say,
     speak: speakLine,
+    // A line spoken in the other player's game (js/net/net.js): play it here whatever the local setting.
+    speakRemote: function (text, isGreet) {
+      return speakLine(text, { preview: true, remote: true, isGreet: !!isGreet });
+    },
     stopVoice: stopVoice,
     ensureState: ensureState,
 

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soin &amp; Moin - Play Together Check</title>
+<style>
+  body { margin: 0; padding: 20px; background: #101848; color: #fff; font: bold 18px monospace; }
+  h1 { font-size: 22px; color: #f8d830; margin: 0 0 6px; }
+  p { margin: 0 0 16px; color: #c8d0f8; font-size: 14px; }
+  li { list-style: none; margin: 0 0 10px; padding: 10px 12px; border: 3px solid #98a0c0; border-radius: 6px; }
+  ul { padding: 0; margin: 0 0 16px; }
+  li.ok { border-color: #40ff90; color: #40ff90; }
+  li.bad { border-color: #ff6060; color: #ff9090; }
+  li small { display: block; color: #c8d0f8; font-size: 13px; margin-top: 4px; }
+  #verdict { font-size: 22px; padding: 14px; border-radius: 6px; text-align: center; background: #303858; }
+  #verdict.ok { background: #28a848; }
+  #verdict.bad { background: #c83030; }
+</style>
+</head>
+<body>
+<h1>PLAY TOGETHER CHECK</h1>
+<p>This page checks that this device's browser can do everything two-player mode needs.</p>
+<ul id="list"></ul>
+<div id="verdict">CHECKING...</div>
+
+<script>
+(function () {
+  'use strict';
+  var list = document.getElementById('list');
+  var verdict = document.getElementById('verdict');
+  var needed = 0, failed = 0, pending = 0;
+
+  // Add one line to the list. required = false means "nice to have".
+  function row(title, required) {
+    var li = document.createElement('li');
+    li.textContent = '... ' + title;
+    list.appendChild(li);
+    pending++;
+    if (required) needed++;
+    var done = false;
+    return function (ok, detail) {
+      if (done) return;
+      done = true;
+      pending--;
+      li.className = ok ? 'ok' : 'bad';
+      li.textContent = (ok ? 'YES  ' : (required ? 'NO   ' : 'NO (OPTIONAL)  ')) + title;
+      if (detail) { var s = document.createElement('small'); s.textContent = detail; li.appendChild(s); }
+      if (!ok && required) failed++;
+      if (pending === 0) finish();
+    };
+  }
+
+  function finish() {
+    verdict.className = failed ? 'bad' : 'ok';
+    verdict.textContent = failed ? 'SOMETHING IS BLOCKED ON THIS DEVICE' : 'ALL GOOD - THIS DEVICE CAN PLAY TOGETHER';
+  }
+
+  var connect = row('Live connection to the game server', true);
+  var speed = row('Messages go there and back quickly', true);
+  var encode = row('Can send the game picture', true);
+  var decode = row('Can show the game picture', true);
+  var fast = row('Can use the fast, light picture method', false);
+  var awake = row('Can keep the screen awake', false);
+
+  // ---- fast picture method: needs the browser's built-in zip, both ways ----
+  try {
+    if (typeof CompressionStream !== 'function' || typeof DecompressionStream !== 'function') throw new Error('Not in this browser. The slower method will be used instead.');
+    var sample = new Uint8Array(256 * 240 * 3);
+    for (var s = 0; s < sample.length; s++) sample[s] = (s >> 6) & 255;
+    var tz = performance.now();
+    new Response(new Blob([sample]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer().then(function (z) {
+      return new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+    }).then(function (back) {
+      fast(back.byteLength === sample.length, 'Zip and unzip took ' + Math.round(performance.now() - tz) + ' ms.');
+    }, function (err) { fast(false, String(err)); });
+  } catch (e) {
+    fast(false, e.message || String(e));
+  }
+
+  // ---- live connection + round-trip time ----
+  var times = [], sentAt = 0, sock = null;
+  var giveUp = setTimeout(function () {
+    connect(false, 'No answer after 10 seconds.');
+    speed(false, 'Not measured.');
+    try { sock && sock.close(); } catch (e) {}
+  }, 10000);
+
+  function ping() { sentAt = performance.now(); sock.send(JSON.stringify({ t: 'sping', id: times.length })); }
+
+  try {
+    sock = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+    sock.onopen = function () { connect(true); ping(); };
+    sock.onmessage = function (ev) {
+      var msg = null;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      if (!msg || msg.t !== 'spong') return;
+      times.push(performance.now() - sentAt);
+      if (times.length < 10) { setTimeout(ping, 100); return; }
+      clearTimeout(giveUp);
+      times.sort(function (a, b) { return a - b; });
+      var mid = Math.round(times[5]);
+      speed(mid < 250, 'There and back in about ' + mid + ' ms (fastest ' + Math.round(times[0]) + ', slowest ' + Math.round(times[9]) + ').');
+      sock.close();
+    };
+    sock.onerror = function () { connect(false, 'The browser refused or could not open the connection.'); speed(false, 'Not measured.'); clearTimeout(giveUp); };
+  } catch (e) {
+    connect(false, String(e)); speed(false, 'Not measured.'); clearTimeout(giveUp);
+  }
+
+  // ---- picture out and back in, the same way the game does it ----
+  try {
+    var cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 240;
+    var ctx = cv.getContext('2d');
+    for (var i = 0; i < 40; i++) {
+      ctx.fillStyle = 'hsl(' + (i * 37 % 360) + ',80%,55%)';
+      ctx.fillRect((i * 53) % 240, (i * 29) % 220, 24, 24);
+    }
+    var t0 = performance.now();
+    cv.toBlob(function (blob) {
+      if (!blob) { encode(false, 'The browser made no picture.'); decode(false, 'Not tried.'); return; }
+      encode(true, blob.size + ' bytes in ' + Math.round(performance.now() - t0) + ' ms.');
+      var t1 = performance.now();
+      if (window.createImageBitmap) {
+        createImageBitmap(blob).then(function (bmp) {
+          decode(bmp.width === 256, 'Fast way, ' + Math.round(performance.now() - t1) + ' ms.');
+        }, function (err) { decode(false, String(err)); });
+      } else {
+        var img = new Image();
+        img.onload = function () { decode(true, 'Slower fallback way, ' + Math.round(performance.now() - t1) + ' ms.'); };
+        img.onerror = function () { decode(false, 'Could not read the picture back.'); };
+        img.src = URL.createObjectURL(blob);
+      }
+    }, 'image/png');
+  } catch (e) {
+    encode(false, String(e)); decode(false, 'Not tried.');
+  }
+
+  // ---- screen wake lock (only matters on the hosting device; needs an https address) ----
+  awake(!!navigator.wakeLock, navigator.wakeLock ? '' :
+    (location.protocol === 'https:' ? 'Not supported by this browser.' : 'Only works on an https address. Fine for the joining device.'));
+})();
+</script>
+</body>
+</html>

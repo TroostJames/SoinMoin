@@ -101,8 +101,12 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) liftAll(); });
 
   // No scrolling, zooming, text selection or long-press menus while playing.
+  // (The play-together panel is ordinary HTML with text boxes, so it is left alone.)
+  function inNetPanel(e) {
+    return !!(e.target && e.target.closest && e.target.closest('#net, #netbtn'));
+  }
   ['touchstart', 'touchmove', 'touchend'].forEach(function (type) {
-    document.addEventListener(type, function (e) { e.preventDefault(); }, { passive: false });
+    document.addEventListener(type, function (e) { if (!inNetPanel(e)) e.preventDefault(); }, { passive: false });
   });
   document.addEventListener('contextmenu', function (e) { if (G.input.touch) e.preventDefault(); });
 

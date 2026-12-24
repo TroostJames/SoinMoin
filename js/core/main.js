@@ -46,11 +46,16 @@
     while (acc >= STEP && n < 5) { step(); acc -= STEP; n++; }
     if (n === 5) acc = 0;
     G.scenes.draw(ctx);
+    if (G.net && G.net.frameDrawn) G.net.frameDrawn(n);   // playing together: share the picture
     requestAnimationFrame(frame);
   }
 
   // For testing from the browser console / headless checks: G.runSteps(120)
-  G.runSteps = function (n) { for (var i = 0; i < n; i++) step(); G.scenes.draw(ctx); };
+  G.runSteps = function (n) {
+    for (var i = 0; i < n; i++) step();
+    G.scenes.draw(ctx);
+    if (G.net && G.net.frameDrawn) G.net.frameDrawn(n);
+  };
 
   // ---- first scene ----
   if (G.params.level) {
