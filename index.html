@@ -200,6 +200,10 @@
   #net p { margin: 0 0 12px; line-height: 1.35; text-align: center; }
   #net-status { font-size: 18px; color: #40ff90; }
   #net-detail { font-size: 14px; color: #c8d0f8; }
+  #net-path { font-size: 14px; color: #c8d0f8; }
+  #net-path:empty { display: none; }
+  #net-path.direct { color: #40ff90; }
+  #net-path.failed { color: #ff9060; }
   #net-numbers { font-size: 12px; color: #98a0c0; min-height: 1em; }
   #net-msg { color: #ff9060; min-height: 1.35em; margin-bottom: 0 !important; }
 </style>
@@ -280,6 +284,7 @@
     <div data-view="live" hidden>
       <p id="net-status"></p>
       <p id="net-detail"></p>
+      <p id="net-path"></p>
       <p id="net-numbers"></p>
       <button type="button" class="main" data-act="close">BACK TO GAME</button>
       <button type="button" class="quiet" id="net-leave" data-act="leave">LEAVE</button>
@@ -310,6 +315,7 @@
 <script src="js/core/scenes.js"></script>
 <script src="js/core/level-scene.js"></script>
 <script src="js/core/builtins.js"></script>
+<script src="js/net/direct.js"></script>
 <script src="js/net/net.js"></script>
 <script src="js/levels/test.js"></script>
 

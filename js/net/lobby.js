@@ -16,7 +16,7 @@
 
   var el = {};
   ['home', 'form', 'live'].forEach(function (v) { el[v] = panel.querySelector('[data-view="' + v + '"]'); });
-  ['quick', 'msg', 'formtitle', 'name', 'room', 'pass', 'go', 'status', 'detail', 'numbers', 'leave'].forEach(function (id) {
+  ['quick', 'msg', 'formtitle', 'name', 'room', 'pass', 'go', 'status', 'detail', 'path', 'numbers', 'leave'].forEach(function (id) {
     el[id] = document.getElementById('net-' + id);
   });
 
@@ -35,6 +35,24 @@
     nonet: 'CAN\'T REACH THE GAME SERVER FROM HERE.',
     lost: 'THE CONNECTION WAS LOST.'
   };
+
+  // Which way the game is travelling (see G.net.path).
+  var PATHS = {
+    direct: 'DIRECT (WIFI)',
+    server: 'VIA SERVER',
+    linking: 'LINKING THE TWO DEVICES...',
+    failed: 'COULD NOT LINK DIRECTLY - PLAY FROM THE HOME ADDRESS'
+  };
+
+  function pathText() {
+    var text = PATHS[net.path] || '';
+    var blocked = net.permission === 'prompt' || net.permission === 'denied';
+    if (net.path === 'linking' && blocked) text += ' IF YOU ARE ASKED ABOUT DEVICES ON YOUR NETWORK, TAP ALLOW.';
+    if (net.path === 'failed' && blocked) {
+      text += '. OR LET THIS SITE USE YOUR LOCAL NETWORK: TAP THE ICON LEFT OF THE ADDRESS, THEN PERMISSIONS.';
+    }
+    return text;
+  }
 
   function show(which) {
     view = which;
@@ -92,6 +110,8 @@
     }
     el.status.textContent = status;
     el.detail.textContent = detail;
+    el.path.textContent = pathText();
+    el.path.className = net.path || '';
     el.leave.textContent = net.role === 'host' || (net.state !== 'live' && formRole === 'host') ? 'STOP HOSTING' : 'LEAVE';
     updateNumbers();
     show('live');
@@ -171,7 +191,7 @@
   window.addEventListener('keyup', onKey, true);
 
   // ---- follow what net.js is doing ----
-  var lastState = 'off', lastPeer = null;
+  var lastState = 'off', lastPeer = null, lastPath = null;
 
   G.events.on('netChanged', function () {
     button.className = net.state === 'off' ? '' : net.state;
@@ -185,6 +205,8 @@
       flash('CONNECTION LOST - TRYING AGAIN');
     } else if (net.state === 'off' && lastState !== 'off' && net.error && !open) {
       flash(ERRORS[net.error] || 'PLAY TOGETHER STOPPED');
+    } else if (net.path === 'failed' && lastPath !== 'failed') {
+      flash(PATHS.failed);
     }
 
     if (open) {
@@ -205,6 +227,7 @@
     }
 
     lastState = net.state;
+    lastPath = net.path;
     lastPeer = net.peer || lastPeer;
   });
 

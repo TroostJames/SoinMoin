@@ -11,11 +11,31 @@
  *   G.net.state     'off' | 'connecting' | 'waiting' (host, nobody joined yet) | 'live' | 'retrying'
  *   G.net.role      null | 'host' | 'guest'
  *   G.net.me / .peer / .room / .error
+ *   G.net.path      how the game travels while 'live':
+ *                     'direct'   straight from tablet to tablet over the wifi
+ *                     'server'   through the game server (home addresses only)
+ *                     'linking'  public address: the direct link is still being made
+ *                     'failed'   public address: it could not be made (it keeps trying)
  *   G.net.stats     { fps, kbps, ping, skipped }
  *   G.net.saved()   the details used last time on this device, or null
  *   G.events 'netChanged' fires whenever any of the above changes, 'netStats' once a second.
  *
- * The server (server.js, /ws) only matches the two players and passes messages along.
+ * Two roads between the players:
+ *   - The ROOM on the server (server.js, /ws). It matches the two players and passes messages along.
+ *   - The DIRECT LINK (js/net/direct.js). As soon as both are in the room the host tries to make
+ *     one. Once it works everything below goes over it and the room goes quiet, but stays open so
+ *     the link can be made again if it breaks. Losing the room does not end a game that has a link.
+ * Until there is a link, a game opened from a HOME address runs through the room. On a PUBLIC
+ * address it waits for the link instead: pictures never go through a hosted server, because that
+ * is what could cost money.
+ *
+ * Messages about the link itself (always JSON, through the room; the server just passes them on):
+ *   dl-offer, dl-answer, dl-ice   see js/net/direct.js
+ *   { t:'dl-new', zip, rtc, again }  guest: I'm in the room without a link, please make one
+ *   { t:'dl-who' }                host: I'm (back) in the room without a link, please say dl-new
+ *   { t:'dl-cant' }               host: one of our browsers can't do direct links
+ *   { t:'dl-bye', id }            this link stopped working, or never worked
+ *   { t:'dl-gone' }               leaving on purpose (also sent over the link)
  *
  * Messages between the two players (JSON unless noted):
  *   host -> guest   (binary) one PNG picture of the screen
@@ -25,7 +45,9 @@
  *                   { t:'tm', c, l, d }  on-screen button layout changed
  *                   { t:'vis', hidden }  host's game went to the background / came back
  *                   { t:'pong', ts }
- *   guest -> host   { t:'i', a, d }      button a went down (1) or up (0)
+ *   guest -> host   { t:'caps', zip }    what this browser can do
+ *                   { t:'held', a, p }   everything held right now: list of buttons, finger on screen (1/0)
+ *                   { t:'i', a, d }      button a went down (1) or up (0)
  *                   { t:'p', k, x, y }   screen tap: k = 'd' down, 'm' move, 'u' up; x,y in game pixels
  *                   { t:'ping', ts, rtt }
  */
@@ -35,7 +57,13 @@
   var SAVE_KEY = 'soinmoin.net';
   var RETRY_MS = 2000;            // how often to try again after losing the connection
   var GIVE_UP_MS = 90000;         // ...and for how long
+  var QUIET_RETRY_MS = 5000;      // the same, when only the room is lost and the direct link still works
   var MAX_SEND_BACKLOG = 200000;  // bytes waiting to leave this device before pictures get skipped
+  var MAX_LINK_BACKLOG = 60000;   // ...the same for the direct link, where all of the waiting happens here
+  var LINK_SILENT_SECS = 6;       // nothing heard over the direct link for this long: it is broken
+  var LINK_DOUBT_SECS = 2;        // ...or this long, when the server has just said the other side is gone
+  var LINK_SHORT_MS = 30000;      // a link that breaks sooner than this counts as a failed try
+  var HOME_TRIES = 3;             // home address: failed tries before staying with the server
   var REMOTE_POINTER_ID = 7001;
   var AUDIO_METHODS = ['playMusic', 'stopMusic', 'sfx', 'jingle'];
   var LABEL_KEYS = ['left', 'right', 'up', 'down', 'jump', 'sword', 'power'];
@@ -48,6 +76,21 @@
   var encoding = false;           // a picture is being compressed right now
   var lastTouchMode = null;       // the host's current on-screen button layout
   var wakeLock = null;
+
+  // Is this page being served from inside the house? Only then may pictures go through the server.
+  var atHome = /^(localhost|\[::1\]|127(\.\d+){3}|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|.+\.local)$/i
+    .test(location.hostname);
+
+  var inRoom = false;             // the server has let us in (and the connection is still there)
+  var peerInRoom = false;         // host: the guest is in the room too
+  var nextPeer = '';              // host: name of whoever just came into the room while a link is open
+  var link = null;                // the direct link: being made, or in use (link.open)
+  var linkMissed = false;         // the last try to make one failed
+  var linkTries = 0;              // failed tries in a row
+  var linkOpenedAt = 0;
+  var linkQuiet = 0;              // seconds since anything arrived over the link
+  var relinkTimer = null;
+  var guestCanLink = false;       // host: the guest's browser can make direct links
 
   // guest: the newest picture from the host
   var picture = null;
@@ -67,6 +110,14 @@
     hostHidden: false,
     waitingForRoom: false,       // guest: connected to the server, but the host has not opened the room yet
     stats: { fps: 0, kbps: 0, ping: 0, skipped: 0 },
+    permission: '',              // public address: may this site reach the home network? 'granted', 'prompt', 'denied', '' = no such rule
+
+    get path() {
+      if (net.state !== 'live') return null;
+      if (linkOpen()) return 'direct';
+      if (atHome) return 'server';
+      return linkMissed ? 'failed' : 'linking';
+    },
 
     // Multiplayer needs the game to be opened from its web address (not a file on disk).
     available: location.protocol === 'http:' || location.protocol === 'https:',
@@ -94,11 +145,18 @@
       retrySince = 0;
       if (!net.available) { stop('nonet'); return; }
       setState('connecting');
-      open();
+      var wanted = want;
+      setTimeout(function () {                  // a moment to get "CONNECTING..." onto the screen
+        if (want !== wanted) return;            // changed their mind already
+        G.directLink.warmUp();
+        open();
+      }, 50);
     },
 
     leave: function () {
-      sendJson({ t: 'leave' });
+      if (linkOpen()) link.sendText(JSON.stringify({ t: 'dl-gone' }));
+      tellRoom({ t: 'dl-gone' });
+      tellRoom({ t: 'leave' });
       teardown(true);
       net.error = '';
       setState('off');
@@ -107,11 +165,13 @@
     // Called by the main loop after every drawn frame; `steps` = game updates since the last one.
     frameDrawn: function (steps) {
       if (!steps || !hostLive()) return;
-      if (encoding || ws.bufferedAmount > MAX_SEND_BACKLOG) { net.stats.skipped++; return; }
+      var to = road();
+      var behind = to === ws ? ws.bufferedAmount > MAX_SEND_BACKLOG : to.waiting() > MAX_LINK_BACKLOG;
+      if (encoding || behind) { net.stats.skipped++; return; }
       encoding = true;
       try {
-        if (canZip && guestCanZip) sendChanges(ws);
-        else sendPng(ws);
+        if (canZip && guestCanZip) sendChanges(to);
+        else sendPng(to);
       } catch (e) {
         encoding = false;
         G.errorOnce('net picture', e);
@@ -124,19 +184,40 @@
     }
   };
 
-  function hostLive() {
-    return net.role === 'host' && net.state === 'live' && ws && ws.readyState === 1;
+  function linkOpen() { return !!(link && link.open); }
+
+  // What the game travels over right now: the direct link, else (at home) the room, else nothing.
+  function road() {
+    if (linkOpen()) return link;
+    return atHome && inRoom && ws && ws.readyState === 1 ? ws : null;
   }
-  function guestLive() {
-    return net.role === 'guest' && net.state === 'live' && ws && ws.readyState === 1;
-  }
+
+  function hostLive() { return net.role === 'host' && net.state === 'live' && !!road(); }
+  function guestLive() { return net.role === 'guest' && net.state === 'live' && !!road(); }
+
+  function changed() { G.events.emit('netChanged', net); }
 
   function setState(state) {
     net.state = state;
-    G.events.emit('netChanged', net);
+    changed();
   }
 
+  // To the other player, by whichever road is in use.
   function sendJson(obj) {
+    var to = road();
+    if (!to) return;
+    if (to === ws) ws.send(JSON.stringify(obj));
+    else to.sendText(JSON.stringify(obj));
+  }
+
+  function sendPictureOver(to, bytes) {
+    if (to === ws) ws.send(bytes);
+    else to.sendPicture(bytes);
+  }
+
+  // To the server, or through it to the other player: only for getting into the room and
+  // for messages about the direct link.
+  function tellRoom(obj) {
     if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
   }
 
@@ -156,11 +237,11 @@
     } catch (e) { onLost(); return; }
     ws = sock;
     sock.binaryType = 'arraybuffer';
-    sock.onopen = function () { if (ws === sock && want) sendJson(roomRequest()); };
+    sock.onopen = function () { if (ws === sock && want) tellRoom(roomRequest()); };
     sock.onmessage = function (ev) {
       if (ws !== sock) return;
-      if (typeof ev.data === 'string') G.util.safe('net message', onText, null, [ev.data]);
-      else onPicture(ev.data);
+      if (typeof ev.data === 'string') G.util.safe('net message', onText, null, [ev.data, false]);
+      else if (!linkOpen()) onPicture(ev.data);     // with a link open this is a leftover: skip it
     };
     sock.onclose = function () { if (ws === sock) { ws = null; onLost(); } };
     sock.onerror = function () { /* onclose follows */ };
@@ -174,6 +255,9 @@
 
   function onLost() {
     if (!want) return;
+    inRoom = peerInRoom = false;
+    if (linkOpen()) { doubtLink(); scheduleRetry(); return; }  // only the room is gone: the game carries on
+    closeLink();
     encoding = false;
     if (!everJoined) { stop('nonet'); return; }   // never got in: no server at this address
     G.input.remoteClear();
@@ -185,6 +269,13 @@
   // "the host has not opened the room yet"; after it, "the connection dropped".
   function scheduleRetry() {
     if (!want) return;
+    inRoom = false;
+    clearTimeout(retryTimer);
+    if (linkOpen()) {
+      // Still playing over the direct link: get back into the room quietly, however long it takes.
+      retryTimer = setTimeout(knock, QUIET_RETRY_MS);
+      return;
+    }
     if (!retrySince) retrySince = Date.now();
     if (Date.now() - retrySince > GIVE_UP_MS) { stop(everJoined ? 'lost' : 'noroom'); return; }
     var state = everJoined ? 'retrying' : 'connecting';
@@ -192,13 +283,14 @@
       net.waitingForRoom = !everJoined;
       setState(state);
     }
-    clearTimeout(retryTimer);
-    retryTimer = setTimeout(function () {
-      if (!want) return;
-      if (ws && ws.readyState === 1) sendJson(roomRequest());
-      else if (!ws) open();
-      else scheduleRetry();           // still connecting: look again shortly
-    }, RETRY_MS);
+    retryTimer = setTimeout(knock, RETRY_MS);
+  }
+
+  function knock() {
+    if (!want || inRoom) return;
+    if (ws && ws.readyState === 1) tellRoom(roomRequest());
+    else if (!ws) open();
+    else scheduleRetry();             // still connecting: look again shortly
   }
 
   // Give up (or fail) with a reason the connection screen can show.
@@ -212,6 +304,9 @@
     var wasGuest = net.role === 'guest' || (want && want.role === 'guest');
     want = null;
     clearTimeout(retryTimer);
+    closeLink();
+    inRoom = peerInRoom = guestCanLink = linkMissed = false;
+    linkTries = 0;
     dropSocket();
     encoding = false;
     net.role = null;
@@ -231,18 +326,217 @@
   }
 
   // ------------------------------------------------------------------
+  // the direct link (js/net/direct.js): when to make one, and what to do when it breaks
+  // ------------------------------------------------------------------
+  function closeLink() {
+    clearTimeout(relinkTimer);
+    var old = link;
+    link = null;
+    if (old) old.close();
+  }
+
+  // The room says the other side has gone, but the link still looks open. Either they only lost
+  // the room, or they are really gone and the link has not noticed yet. A working link hears
+  // something every second, so give it a moment instead of the usual wait.
+  function doubtLink() { linkQuiet = Math.max(linkQuiet, LINK_SILENT_SECS - LINK_DOUBT_SECS); }
+
+  function newLink(id, first) {
+    closeLink();
+    var mine = link = G.directLink.make({
+      id: id,
+      first: first,
+      signal: tellRoom,
+      onOpen: function () { if (link === mine) onLinkOpen(); },
+      onEnd: function (wasOpen) { if (link === mine) onLinkEnd(wasOpen, true); },
+      onText: function (text) {
+        if (link !== mine) return;
+        linkQuiet = 0;
+        G.util.safe('net message', onText, null, [text, true]);
+      },
+      onPicture: function (data) {
+        if (link !== mine) return;
+        linkQuiet = 0;
+        onPicture(data);
+      }
+    });
+  }
+
+  // Host: try to make a link with the guest who is in the room.
+  function startLink() {
+    clearTimeout(relinkTimer);
+    if (net.role !== 'host' || !inRoom || !peerInRoom || linkOpen()) return;
+    if (!G.directLink.supported || !guestCanLink) {
+      linkMissed = true;
+      tellRoom({ t: 'dl-cant' });
+    } else {
+      newLink(Math.random().toString(36).slice(2, 12), true);
+    }
+    changed();
+  }
+
+  function startLinkSoon(wasOpen) {
+    if (atHome && linkTries >= HOME_TRIES) return;    // the server does the job: leave it at that
+    clearTimeout(relinkTimer);
+    relinkTimer = setTimeout(startLink, wasOpen ? 1000 : (atHome ? 15000 : 5000));
+  }
+
+  // Guest: ask the host for a link. again = we had one and it broke.
+  function askForLink(again) {
+    tellRoom({ t: 'dl-new', zip: canZip ? 1 : 0, rtc: G.directLink.supported ? 1 : 0, again: again ? 1 : 0 });
+  }
+
+  // Both sides now switch over to the link. Anything still on its way through the room is
+  // ignored from here on, so each side says afresh how things stand.
+  function onLinkOpen() {
+    linkMissed = false;
+    linkOpenedAt = performance.now();
+    linkQuiet = 0;
+    if (net.role === 'host') { wantKey = true; sendHello(); }
+    else sayHowThingsStand();
+    changed();
+  }
+
+  // The link broke (wasOpen), or could not be made. tell = the other side may not know yet.
+  function onLinkEnd(wasOpen, tell) {
+    var old = link;
+    closeLink();
+    if (tell && old) tellRoom({ t: 'dl-bye', id: old.id });
+    if (wasOpen && performance.now() - linkOpenedAt > LINK_SHORT_MS) linkTries = 0; else linkTries++;
+    if (!wasOpen) linkMissed = true;
+
+    if (wasOpen) {
+      if (!inRoom) {                      // no link and no room: now the connection really is lost
+        G.input.remoteClear();
+        releaseRemotePointer();
+        retrySince = 0;
+        scheduleRetry();
+        return;
+      }
+      if (net.role === 'host' && !peerInRoom) { guestLeft(); return; }
+      // At home the game carries on through the server while a new link is made.
+      if (net.role === 'host') {
+        if (!atHome) { G.input.remoteClear(); releaseRemotePointer(); }
+        wantKey = true;
+        sendHello();
+      } else {
+        askForLink(true);
+        sayHowThingsStand();
+      }
+    }
+    changed();
+    if (net.role === 'host') startLinkSoon(wasOpen);
+  }
+
+  // Host: a guest came into the room.
+  function guestArrived(name) {
+    net.peer = name;
+    linkMissed = false;
+    linkTries = 0;
+    guestCanZip = false;        // until the new guest tells us otherwise
+    wantKey = true;
+    G.input.remoteClear();
+    releaseRemotePointer();
+    setState('live');
+    sendHello();
+    if (G.audio && G.audio.sfx) G.audio.sfx('powerup');
+  }
+
+  // Host: the guest is gone, by every road.
+  function guestLeft() {
+    closeLink();
+    net.peer = null;
+    G.input.remoteClear();
+    releaseRemotePointer();
+    setState('waiting');
+  }
+
+  // Newer browsers only let a public website reach other devices on the home network if the
+  // player allows it. When that changes, try again straight away.
+  function watchPermission(names) {
+    if (atHome || !names.length || !navigator.permissions || !navigator.permissions.query) return;
+    var tryNext = function () { watchPermission(names.slice(1)); };
+    try {
+      navigator.permissions.query({ name: names[0] }).then(function (status) {
+        var note = function () { net.permission = status.state; changed(); };
+        status.onchange = function () {
+          note();
+          if (status.state !== 'granted' || net.state !== 'live' || linkOpen()) return;
+          if (net.role === 'host') startLink(); else askForLink(false);
+        };
+        note();
+      }, tryNext);              // this browser calls it something else, or has no such rule
+    } catch (e) { tryNext(); }
+  }
+  watchPermission(['local-network-access', 'local-network']);
+
+  // Messages about the link. Returns true if msg was one of them.
+  function onLinkMessage(msg) {
+    var host = net.role === 'host';
+    switch (msg.t) {
+      case 'dl-offer':
+        if (host || !G.directLink.supported) return true;
+        newLink(String(msg.id), false);
+        link.hear(msg);
+        return true;
+      case 'dl-answer': case 'dl-ice':
+        if (link && msg.id === link.id) link.hear(msg);
+        return true;
+      case 'dl-bye':
+        if (link && msg.id === link.id) onLinkEnd(link.open, false);
+        return true;
+      case 'dl-cant':
+        if (host) return true;
+        linkMissed = true;
+        changed();
+        return true;
+      case 'dl-who':
+        if (host) return true;
+        closeLink();
+        askForLink(false);
+        return true;
+      case 'dl-new':
+        if (!host) return true;
+        // A link we still thought was open: the guest has started afresh.
+        if (linkOpen()) { closeLink(); guestArrived(nextPeer || net.peer || 'PLAYER 2'); }
+        guestCanZip = !!msg.zip;
+        guestCanLink = !!msg.rtc;
+        wantKey = true;
+        sendHello();            // they may have skipped an earlier one, thinking an old link still worked
+        if (msg.again) startLinkSoon(true); else startLink();
+        return true;
+      case 'dl-gone':
+        if (host) { peerInRoom = false; if (net.peer) guestLeft(); }
+        else { closeLink(); net.hostHidden = false; retrySince = 0; scheduleRetry(); }
+        return true;
+    }
+    return false;
+  }
+
+  // ------------------------------------------------------------------
   // messages
   // ------------------------------------------------------------------
-  function onText(text) {
+  function onText(text, overLink) {
     var msg = JSON.parse(text);
     if (!msg || typeof msg.t !== 'string' || !want) return;
+    if (onLinkMessage(msg)) return;
+    if (!overLink && onServerMessage(msg)) return;
 
+    // ---- from the other player ----
+    if (!overLink && linkOpen()) return;      // left over from before the link opened
+    if (net.role === 'host') fromGuest(msg);
+    else if (net.role === 'guest') fromHost(msg);
+  }
+
+  // Messages from the server itself. Returns true if msg was one of them.
+  function onServerMessage(msg) {
     switch (msg.t) {
-      // ---- from the server ----
       case 'ok':
         everJoined = true;
+        inRoom = true;
+        peerInRoom = !!msg.peer;
         retrySince = 0;
         clearTimeout(retryTimer);
+        if (linkOpen()) return true;          // quietly back in the room; the game never stopped
         net.waitingForRoom = false;
         net.role = msg.role === 'host' ? 'host' : 'guest';
         net.peer = msg.peer ? String(msg.peer) : null;
@@ -251,53 +545,50 @@
         keepAwake();
         if (net.role === 'host') {
           setState(net.peer ? 'live' : 'waiting');
-          if (net.peer) sendHello();
+          if (net.peer) { sendHello(); tellRoom({ t: 'dl-who' }); }
         } else {
           if (G.scenes.currentName !== 'netguest') G.scenes.go('netguest');
           setState('live');
-          resendHeldButtons();
+          askForLink(false);
+          sayHowThingsStand();
         }
-        return;
+        return true;
       case 'err':
         // Guest and no such room: the host has not opened it (again) yet, so keep knocking.
-        if (msg.code === 'noroom' && want.role === 'guest') { scheduleRetry(); return; }
+        // The same goes for any reason while the game is still running over the direct link.
+        if (linkOpen() || (msg.code === 'noroom' && want.role === 'guest')) { scheduleRetry(); return true; }
         stop(String(msg.code || 'error'));
-        return;
+        return true;
       case 'peer-join':
-        if (net.role !== 'host') return;
-        net.peer = String(msg.name || 'PLAYER 2');
-        guestCanZip = false;        // until the new guest tells us otherwise
-        wantKey = true;
-        G.input.remoteClear();
-        setState('live');
-        sendHello();
-        if (G.audio && G.audio.sfx) G.audio.sfx('powerup');
-        return;
+        if (net.role !== 'host') return true;
+        peerInRoom = true;
+        nextPeer = String(msg.name || 'PLAYER 2');
+        // With a link open this is usually the same guest, quietly back in the room. If it is a
+        // fresh start instead, the guest's 'dl-new' comes next.
+        if (!linkOpen()) guestArrived(nextPeer);
+        return true;
       case 'peer-leave':
-        if (net.role !== 'host') return;
-        net.peer = null;
-        G.input.remoteClear();
-        releaseRemotePointer();
-        setState('waiting');
-        return;
+        if (net.role !== 'host') return true;
+        peerInRoom = false;
+        if (linkOpen()) doubtLink(); else guestLeft();
+        return true;
       case 'host-left':
-        if (net.role !== 'guest') return;
-        net.hostHidden = false;
+        if (net.role !== 'guest') return true;
+        if (linkOpen()) doubtLink(); else { closeLink(); net.hostHidden = false; }
         scheduleRetry();
-        return;
+        return true;
       case 'host-back':
-        if (net.role !== 'guest') return;
+        if (net.role !== 'guest') return true;
+        inRoom = true;
+        clearTimeout(retryTimer);
+        if (linkOpen()) return true;          // if the host started afresh, its 'dl-who' comes next
         net.peer = String(msg.name || net.peer || 'HOST');
         retrySince = 0;
-        clearTimeout(retryTimer);
         setState('live');
-        resendHeldButtons();
-        return;
+        sayHowThingsStand();
+        return true;
     }
-
-    // ---- from the other player ----
-    if (net.role === 'host') fromGuest(msg);
-    else if (net.role === 'guest') fromHost(msg);
+    return false;
   }
 
   function fromGuest(msg) {
@@ -317,6 +608,12 @@
         guestCanZip = !!msg.zip;
         wantKey = true;
         return;
+      case 'held':                 // everything the guest is holding down at this moment
+        G.input.ACTIONS.forEach(function (a) {
+          if (msg.a && msg.a.indexOf(a) >= 0) G.input.remotePress(a); else G.input.remoteRelease(a);
+        });
+        if (!msg.p) releaseRemotePointer();
+        return;
       case 'key':                  // the guest lost its place: send a whole picture next
         wantKey = true;
         return;
@@ -330,6 +627,7 @@
         net.hostHidden = !!msg.hidden;
         if (msg.music) G.audio.playMusic(String(msg.music)); else G.audio.stopMusic();
         applyTouchMode(msg.tm);
+        sayWhatIsHeld();        // the host may have missed a button being let go
         G.events.emit('netChanged', net);
         return;
       case 'a':
@@ -414,14 +712,16 @@
     if (guestLive()) sendJson({ t: 'i', a: action, d: down ? 1 : 0 });
   };
 
-  // Guest, just (re)connected: say what this browser can do, and which buttons are held right now.
-  function resendHeldButtons() {
+  // Guest, just (re)connected or changed roads: say what this browser can do, and what is held right now.
+  function sayHowThingsStand() {
     haveKey = false;
     skippingToKey = false;
     sendJson({ t: 'caps', zip: canZip ? 1 : 0 });
-    G.input.ACTIONS.forEach(function (a) {
-      if (G.input.localDown(a)) sendJson({ t: 'i', a: a, d: 1 });
-    });
+    sayWhatIsHeld();
+  }
+
+  function sayWhatIsHeld() {
+    if (guestLive()) sendJson({ t: 'held', a: G.input.ACTIONS.filter(G.input.localDown), p: Object.keys(tapping).length ? 1 : 0 });
   }
 
   // ------------------------------------------------------------------
@@ -533,16 +833,21 @@
     return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
   }
 
-  function sendPng(sock) {
+  // `to` is the road the picture was started for. If that changes while the picture is being
+  // squeezed, the picture is dropped and the next one is a whole one.
+  function sendPng(to) {
     G.canvas.toBlob(function (blob) {
-      encoding = false;
-      if (!blob || ws !== sock || !hostLive()) return;
-      sock.send(blob);
-      countFrames++; countBytes += blob.size;
+      if (!blob) { encoding = false; return; }
+      new Response(blob).arrayBuffer().then(function (bytes) {
+        encoding = false;
+        if (road() !== to || !hostLive()) return;
+        sendPictureOver(to, bytes);
+        countFrames++; countBytes += bytes.byteLength;
+      }, function () { encoding = false; });
     }, 'image/png');
   }
 
-  function sendChanges(sock) {
+  function sendChanges(to) {
     if (!rgbNow) {
       rgbNow = new Uint8Array(PIXELS * 3);
       rgbSent = new Uint8Array(PIXELS * 3);
@@ -576,7 +881,7 @@
     var jobs = key ? [zip(cur)] : (changed > PIXELS * 0.4 ? [zip(diff), zip(cur)] : [zip(diff)]);
     Promise.all(jobs).then(function (zipped) {
       encoding = false;
-      if (ws !== sock || !hostLive()) { wantKey = true; return; }
+      if (road() !== to || !hostLive()) { wantKey = true; return; }
       var whole = key || (zipped.length === 2 && zipped[1].byteLength < zipped[0].byteLength);
       var body = new Uint8Array(key ? zipped[0] : (whole ? zipped[1] : zipped[0]));
       var out = new Uint8Array(3 + body.length);
@@ -585,7 +890,7 @@
       out[1] = sendSeq >> 8;
       out[2] = sendSeq & 255;
       out.set(body, 3);
-      sock.send(out);
+      sendPictureOver(to, out);
       // What we just sent is now "the previous picture" on both devices.
       rgbSent = cur; rgbNow = old;
       if (whole) { wantKey = false; lastKeyAt = now; }
@@ -709,6 +1014,8 @@
       var dots = '...'.slice(0, 1 + (Math.floor((this.t || 0) * 2) % 3));
       if (net.state === 'retrying') banner(ctx, 'WAITING FOR ' + who + dots, 'TRYING TO GET BACK IN');
       else if (net.hostHidden) banner(ctx, who + ' STEPPED AWAY', 'BACK IN A MOMENT' + dots);
+      else if (net.path === 'failed') banner(ctx, 'COULD NOT LINK DIRECTLY', 'PLAY FROM THE HOME ADDRESS');
+      else if (net.path === 'linking') banner(ctx, 'LINKING TO ' + who + dots, 'IF ASKED ABOUT WIFI, TAP ALLOW');
       else if (!picture) banner(ctx, 'JOINING ' + who + dots);
     }
   });
@@ -745,6 +1052,8 @@
     net.stats.kbps = Math.round(countBytes * 8 / 1000);
     countFrames = 0; countBytes = 0;
     if (guestLive()) sendJson({ t: 'ping', ts: performance.now(), rtt: lastRtt });
+    // The guest's ping and the host's answer cross a working link every second.
+    if (linkOpen() && ++linkQuiet > LINK_SILENT_SECS) onLinkEnd(true, true);
     G.events.emit('netStats', net.stats);
   }, 1000);
 })();
