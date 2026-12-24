@@ -25,7 +25,7 @@
 
   var SELECTABLE_POWERS = [
     'cloud', 'double', 'triple', 'quadruple', 'destroyer',
-    'laser', 'jet', 'fire', 'megaflower', 'iceflower', 'speedmush', 'magnetmush'
+    'laser', 'jet', 'fire', 'megaflower', 'iceflower', 'speedmush', 'magnetmush', 'verity'
   ];
 
   var CLONE_POWERS = { double: 1, triple: 2, quadruple: 3 };
@@ -340,7 +340,7 @@
   'use strict';
   var defs = {};
   G.powerups = {
-    KINDS: ['grow', 'cloud', 'double', 'triple', 'quadruple', 'destroyer', 'shield', 'laser', 'jet', 'fire', 'megaflower', 'iceflower', 'speedmush', 'magnetmush', 'starmush'],
+    KINDS: ['grow', 'cloud', 'double', 'triple', 'quadruple', 'destroyer', 'shield', 'laser', 'jet', 'fire', 'megaflower', 'iceflower', 'speedmush', 'magnetmush', 'starmush', 'verity'],
     register: function (kind, def) { defs[kind] = def || {}; },
     get: function (kind) { return (kind && defs[kind]) || null; }
   };

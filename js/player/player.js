@@ -596,7 +596,8 @@
         magnetmush: ['#ff4888', 'MAGNET!'],
         double: ['#40ff90', 'DOUBLE x2!'],
         triple: ['#60a0ff', 'TRIPLE x3!'],
-        quadruple: ['#c868ff', 'QUAD x4!']
+        quadruple: ['#c868ff', 'QUAD x4!'],
+        verity: ['#ffe838', 'HI! VERITY!']
       };
       if (G.level && labels[kind]) {
         G.level.spawn('popup', { x: this.cx, y: this.y - 4, text: labels[kind][1], color: labels[kind][0], altColor: '#fcfcfc' });

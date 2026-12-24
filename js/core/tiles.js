@@ -44,6 +44,7 @@
     'V': q('speedmush'),
     'M': q('magnetmush'),
     'R': q('starmush'),
+    'W': q('verity'),
     'U': { name: 'used', solid: true, destroyable: true, color: '#88582c' },
     'S': { name: 'block', solid: true, destroyable: true, color: '#9c4a00' },
     'C': { name: 'castle', solid: true, color: '#888888' },

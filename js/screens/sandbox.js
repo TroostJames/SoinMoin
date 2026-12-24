@@ -95,7 +95,8 @@
     { id: 'starmush',   label: 'STR', spr: 'mush.starmush',   col: '#ffe840' },
     { id: 'speedmush',  label: 'SPD', spr: 'mush.speedmush',  col: '#fff040' },
     { id: 'clone',      label: '+ME', spr: 'soin.stand',      col: '#40ff90' },
-    { id: 'flag',       label: 'FLG', spr: 'goal',            col: '#ffe840' }
+    { id: 'flag',       label: 'FLG', spr: 'goal',            col: '#ffe840' },
+    { id: 'verity',     label: 'VRT', spr: 'mush.verity',     col: '#ffe838' }
   ];
 
   var FLAG_STYLES = [
@@ -401,8 +402,8 @@
         s.items.push({
           id: def.id, spr: def.spr, col: def.col,
           x: clamp(x - 7, 2, W - 16), y: clamp(y - 7, 40, H - 18),
-          vx: def.id === 'coin' || def.id === 'megaflower' || def.id === 'iceflower' ? 0 : (Math.random() < 0.5 ? -40 : 40),
-          vy: def.id === 'coin' ? -40 : -90,
+          vx: def.id === 'coin' || def.id === 'megaflower' || def.id === 'iceflower' || def.id === 'verity' ? 0 : (Math.random() < 0.5 ? -40 : 40),
+          vy: def.id === 'coin' || def.id === 'verity' ? -40 : -90,
           w: def.id === 'coin' ? 10 : 14, h: def.id === 'coin' ? 12 : 14,
           age: 0, phase: Math.random() * 6.28
         });
@@ -554,6 +555,10 @@
           } else {
             s.shots.push({ kind: 'fire', x: cx, y: cy, vx: dir * 175, vy: -50, life: 2.6, bounce: true });
           }
+        }
+        if (s.verity && s.verity.active && G.verity && G.verity.say) {
+          s.verity.waveT = 0.4;
+          G.verity.say(s.verity, 'wave', { force: true, duration: 1.7, quiet: true });
         }
       },
 
@@ -1306,7 +1311,7 @@
         }
         if (found) { it.x += bestDx / bestD * 190 * dt; it.y += bestDy / bestD * 190 * dt; }
       }
-      if (it.id === 'coin') {
+      if (it.id === 'coin' || it.id === 'verity') {
         it.vy *= 0.92;
         it.y += (it.vy + Math.sin(it.age * 5 + it.phase) * 14) * dt;
         it.y = clamp(it.y, 40, H - 18);
@@ -1341,10 +1346,57 @@
             if (collector.isHelper) collector.speedT = 10;
             s.spawnPop(collector.x, collector.y - 6, 'ZOOM!', '#ffe840', '#fff');
           }
+          else if (it.id === 'verity') {
+            s.verity = {
+              active: true, age: 0, talkText: '', talkT: 0, happyT: 0, waveT: 0.35,
+              idleTimer: 6.5, orbs: []
+            };
+            if (G.verity && G.verity.say) G.verity.say(s.verity, 'greet', { force: true, duration: 2.5, quiet: true });
+            s.spawnPop(collector.x, collector.y - 6, 'HI! VERITY!', '#ffe838', '#fff');
+          }
           else if (it.id === 'oneup') s.spawnPop(collector.x, collector.y - 6, '1UP!', '#ff4848', '#fff');
           s.burst(it.x + 7, it.y + 7, 12, [it.col, '#fff'], 100, 100);
         }
         s.items.splice(ii, 1);
+      }
+    }
+
+    // Friendly Verity companion orb in Mod Sandbox (talks & pulls coins gently!)
+    if (s.verity && s.verity.active && G.verity) {
+      var vst = s.verity;
+      vst.age += dt;
+      if (vst.talkT > 0) vst.talkT -= dt;
+      if (vst.happyT > 0) vst.happyT -= dt;
+      if (vst.waveT > 0) vst.waveT -= dt;
+      var vbodies = [p].concat(s.clones);
+      while (vst.orbs.length < vbodies.length) {
+        var vtb = vbodies[vst.orbs.length] || p;
+        vst.orbs.push({ x: vtb.x + vtb.w + 8, y: vtb.y - 4 });
+      }
+      if (vst.orbs.length > vbodies.length) vst.orbs.length = vbodies.length;
+      for (var vi = 0; vi < vbodies.length; vi++) {
+        var vb = vbodies[vi];
+        var vbw = vb.w || p.w;
+        var vorb = vst.orbs[vi];
+        var vdir = (vb.dir || p.dir || 1) >= 0 ? -1 : 1;
+        var vtx = vb.x + vbw / 2 + vdir * (vbw * 0.5 + 11);
+        var vty = vb.y + 2 + Math.sin(vst.age * 3.8 + vi * 1.4) * 3;
+        var vk = Math.min(1, dt * 7.5);
+        vorb.x += (vtx - vorb.x) * vk;
+        vorb.y += (vty - vorb.y) * vk;
+        for (var vci = 0; vci < s.items.length; vci++) {
+          var vit = s.items[vci];
+          if (vit.id !== 'coin') continue;
+          var vdx = (vb.x + vbw / 2) - (vit.x + vit.w / 2);
+          var vdy = (vb.y + (vb.h || p.h) / 2) - (vit.y + vit.h / 2);
+          var vd = Math.hypot(vdx, vdy);
+          if (vd > 2 && vd < 46) { vit.x += (vdx / vd) * 105 * dt; vit.y += (vdy / vd) * 105 * dt; }
+        }
+      }
+      vst.idleTimer -= dt;
+      if (vst.idleTimer <= 0 && vst.talkT <= 0) {
+        G.verity.say(vst, 'idle', { duration: 2.2, quiet: true });
+        vst.idleTimer = 7.0 + Math.random() * 3.0;
       }
     }
 
@@ -1721,6 +1773,27 @@
     if (p.slashT > 0) {
       var slx = p.dir > 0 ? p.x + p.w : p.x - 16 * sc;
       G.sprites.draw(ctx, 'fx.sword', Math.round(slx), Math.round(p.y), { flipX: p.dir < 0, scale: sc });
+    }
+
+    // Friendly Verity companion orb(s) + speech bubble
+    if (s.verity && s.verity.active && G.drawVerity) {
+      var vs = s.verity;
+      var vbs = [p].concat(s.clones);
+      for (var voi = 0; voi < vs.orbs.length; voi++) {
+        var vo = vs.orbs[voi];
+        var vbd = vbs[voi] || p;
+        G.drawVerity(ctx, vo.x, vo.y, {
+          r: voi === 0 ? 7 : 6,
+          age: vs.age + voi * 0.6,
+          talking: voi === 0 && vs.talkT > 0,
+          happy: vs.happyT > 0,
+          waveT: vs.waveT,
+          lookX: (vbd.dir || 1) * 20
+        });
+      }
+      if (vs.talkT > 0 && vs.talkText && vs.orbs[0] && G.drawVerityBubble) {
+        G.drawVerityBubble(ctx, vs.orbs[0].x, vs.orbs[0].y - 8, vs.talkText);
+      }
     }
 
     // Shots & meteors

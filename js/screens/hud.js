@@ -77,7 +77,9 @@
       var inv = Array.isArray(g.inventory) ? g.inventory : [];
       this._slots = [];
       if (inv.length > 0) {
-        var slotW = 18, slotH = 18, gap = 2;
+        var gap = inv.length > 12 ? 1 : 2;
+        var slotW = Math.min(18, Math.floor((G.W - 8 - (inv.length - 1) * gap) / inv.length));
+        var slotH = slotW;
         var pitch = slotW + gap;
         var totalW = inv.length * pitch - gap;
         var startX = Math.max(4, Math.round((G.W - totalW) / 2));
@@ -97,9 +99,9 @@
           ctx.fillStyle = active ? '#281858' : 'rgba(12, 16, 36, 0.78)';
           ctx.fillRect(sx + 1, sy + 1, slotW - 2, slotH - 2);
 
-          if (!G.sprites.draw(ctx, 'mush.' + kind, sx + 1, sy + 1)) {
+          if (!G.sprites.draw(ctx, 'mush.' + kind, sx + 1, sy + 1, slotW < 18 ? { scale: (slotW - 2) / 16 } : undefined)) {
             ctx.fillStyle = active ? '#ffe840' : '#c0c8e0';
-            ctx.fillRect(sx + 5, sy + 5, 8, 8);
+            ctx.fillRect(sx + 4, sy + 4, Math.max(4, slotW - 8), Math.max(4, slotH - 8));
           }
         }
       }
