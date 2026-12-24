@@ -16,13 +16,49 @@
   #verdict { font-size: 22px; padding: 14px; border-radius: 6px; text-align: center; background: #303858; }
   #verdict.ok { background: #28a848; }
   #verdict.bad { background: #c83030; }
+  h2 { font-size: 18px; color: #f8d830; margin: 0 0 6px; }
+  /* side by side on a tablet held sideways, one under the other when it is upright */
+  #cols { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  #cols section { flex: 1 1 340px; min-width: 0; }
+  button, input { font: bold 20px monospace; min-height: 56px; box-sizing: border-box; border-radius: 6px; border: 3px solid #f8d830; }
+  button { background: #f8d830; color: #101848; padding: 0 18px; cursor: pointer; }
+  button:disabled { opacity: .45; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  input { background: #303858; color: #fff; width: 6em; text-align: center; letter-spacing: 4px; }
+  .step { margin: 0 0 16px; }
+  .step span { display: block; margin: 0 0 6px; }
+  #dBig { display: none; font-size: 20px; padding: 14px; margin: 0 0 14px; border-radius: 6px; text-align: center; background: #303858; }
+  #dBig b { display: block; font-size: 56px; letter-spacing: 10px; color: #f8d830; }
+  #dBig.ok { background: #28a848; font-size: 26px; }
+  #dBig.bad { background: #c83030; font-size: 26px; }
+  #dNote { white-space: pre-line; overflow-wrap: anywhere; }
+  #dAgain { display: none; }
 </style>
 </head>
 <body>
 <h1>PLAY TOGETHER CHECK</h1>
-<p>This page checks that this device's browser can do everything two-player mode needs.</p>
-<ul id="list"></ul>
-<div id="verdict">CHECKING...</div>
+<div id="cols">
+<section>
+  <h2>BOTH TABLETS: DIRECT LINK</h2>
+  <p>Can your two tablets talk straight to each other over the wifi? Open this page on both.</p>
+  <div id="dStart">
+    <div class="step"><span>FIRST TABLET</span><button id="dMake">GET A CODE</button></div>
+    <div class="step"><label for="dCode"><span>SECOND TABLET: TYPE THE CODE</span></label>
+      <input id="dCode" type="text" inputmode="numeric" maxlength="4" autocomplete="off">
+      <button id="dGo">LINK</button></div>
+  </div>
+  <div id="dBig" role="status"></div>
+  <ul id="dList"></ul>
+  <p id="dNote"></p>
+  <button id="dAgain">TRY AGAIN</button>
+</section>
+<section>
+  <h2>THIS TABLET ON ITS OWN</h2>
+  <p>Can this device's browser do everything two-player mode needs? This runs by itself.</p>
+  <ul id="list"></ul>
+  <div id="verdict">CHECKING...</div>
+</section>
+</div>
 
 <script>
 (function () {
@@ -140,6 +176,416 @@
   // ---- screen wake lock (only matters on the hosting device; needs an https address) ----
   awake(!!navigator.wakeLock, navigator.wakeLock ? '' :
     (location.protocol === 'https:' ? 'Not supported by this browser.' : 'Only works on an https address. Fine for the joining device.'));
+})();
+</script>
+
+<script>
+/*
+ * DIRECT LINK CHECK (two devices)
+ * -------------------------------
+ * Asks one question: can these two browsers send things straight to each other over the
+ * wifi, without the game server in the middle?
+ *
+ *   1. The first device opens a throwaway room on the game server, named after a 4-digit code.
+ *      The second device joins it by typing the code.
+ *   2. Through that room they swap a few short "here is how to reach me" messages:
+ *        { t:'dl-offer', sdp }  { t:'dl-answer', sdp }  { t:'dl-ice', c }
+ *        { t:'dl-cant' }   this browser has no direct link feature at all
+ *      The server passes these along like any other message it does not know.
+ *   3. As soon as they can hear each other directly, both HANG UP on the server. Everything
+ *      measured after that has gone from tablet to tablet and nowhere else.
+ *   4. They time a small message there and back, then send 5 seconds of game-sized pictures
+ *      one way, then 5 seconds the other way.
+ *
+ * No outside helper service is used (iceServers is empty), so a YES means wifi alone is enough.
+ *
+ * Over the direct link there are two channels, like the real game would use:
+ *   small     { k:'hi' }  { k:'ping', ts }  { k:'pong', ts }  { k:'ready' }  { k:'report', ... }
+ *   pictures  { k:'go' }, then (binary) the pretend pictures, then { k:'sent', n }
+ * Each channel keeps its own order, but one can overtake the other. That is why 'go' and
+ * 'sent' travel with the pictures.
+ */
+(function () {
+  'use strict';
+  var LINK_WAIT_MS = 25000;       // how long to try before calling it a NO
+  var PIC_BYTES = 4096;           // about the size of one game picture (changes only)
+  var PIC_PER_SEC = 60;
+  var PIC_SECONDS = 5;
+  var PIC_WAIT_MS = 10000;        // extra time allowed for stragglers
+  var BEHIND_MS = 100;            // still this late at the end = it is falling behind
+
+  function el(id) { return document.getElementById(id); }
+  var big = el('dBig'), note = el('dNote'), list = el('dList');
+
+  var first = false;              // true on the device that made the code
+  var code = '';
+  var sock = null, pc = null, small = null, pictures = null;
+  var waitingIce = [];            // addresses from the other device that came before we were ready for them
+  var mine = [], theirs = [];     // the addresses each device offered
+  var linkTimer = null, pingTimer = null, sendTimer = null, receiveTimer = null;
+  var linked = false, over = false;
+  var clockStart = 0, linkSecs = 0;         // how long the introduction took
+  var meReady = false, otherReady = false;
+  var sending = false, receiving = false;   // pretend pictures are flowing right now
+  var quietPings = [], busyPings = [];
+  var arrivals = [];              // how late each picture was, in arrival order
+  var results = {};               // 'out' = from this device, 'in' = to this device
+
+  // ---- what the page shows ----
+  function show(text, cls, codeText) {
+    el('dStart').style.display = 'none';
+    big.style.display = 'block';
+    big.className = cls || '';
+    big.textContent = text;
+    if (codeText) { var b = document.createElement('b'); b.textContent = codeText; big.appendChild(b); }
+  }
+
+  function line(ok, title, detail) {
+    var li = document.createElement('li');
+    li.className = ok ? 'ok' : 'bad';
+    li.textContent = (ok ? 'YES  ' : 'NO   ') + title;
+    var s = document.createElement('small'); s.textContent = detail; li.appendChild(s);
+    list.appendChild(li);
+  }
+
+  function describe(addresses) {
+    if (!addresses.length) return 'nothing';
+    return addresses.map(function (c) {
+      var part = String(c.candidate || '').split(' ');      // "candidate:.. 1 udp 2113 <address> <port> typ host"
+      return (part[4] || '?') + ' (' + (part[2] || '?').toLowerCase() + ')';
+    }).filter(function (v, i, all) { return all.indexOf(v) === i; }).join(', ');
+  }
+
+  function details(extra) {
+    note.textContent = 'DETAILS (for working out problems)\n' +
+      'This device offered: ' + describe(mine) + '\n' +
+      'The other offered: ' + describe(theirs) + (extra ? '\n' + extra : '');
+  }
+
+  // Stop with a message. linkAnswer = true when this really is a "NO", not just a mistyped code.
+  function fail(why, linkAnswer) {
+    if (over) return;
+    over = true;
+    tidy();
+    show(linkAnswer ? 'DIRECT LINK: NO' : why, 'bad');
+    if (linkAnswer) {
+      line(false, 'The two devices could not link', why);
+      details(pc ? 'Got as far as: ' + pc.iceConnectionState : '');
+    }
+    if (pc) pc.close();
+    el('dAgain').style.display = 'inline-block';
+  }
+
+  function tidy() {
+    clearTimeout(linkTimer); clearInterval(pingTimer);
+    clearTimeout(sendTimer); clearTimeout(receiveTimer);
+    hangUp();
+  }
+
+  function hangUp() {
+    if (!sock) return;
+    var s = sock;
+    sock = null;                  // so its close is not mistaken for a lost connection
+    s.onmessage = s.onclose = s.onerror = null;
+    try { s.close(); } catch (e) { /* already closed */ }
+  }
+
+  // ---- the room on the game server, used only for the introduction ----
+  function tell(obj) { if (sock && sock.readyState === 1) sock.send(JSON.stringify(obj)); }
+
+  function enterRoom() {
+    var secret = 'check-' + code;
+    tell({ t: first ? 'host' : 'join', name: first ? 'FIRST' : 'SECOND', room: secret, pass: secret });
+  }
+
+  function openRoom() {
+    show('CONNECTING...');
+    try {
+      sock = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+    } catch (e) { fail('COULD NOT REACH THE GAME SERVER'); return; }
+    sock.onopen = enterRoom;
+    sock.onclose = function () {
+      sock = null;
+      // Once they are being introduced, let the link itself (or its timer) decide.
+      if (!pc) fail('LOST THE GAME SERVER. TAP TRY AGAIN.');
+    };
+    sock.onmessage = function (ev) {
+      var msg = null;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      if (msg) fromRoom(msg);
+    };
+  }
+
+  function newCode() { code = String(1000 + Math.floor(Math.random() * 9000)); }
+
+  function fromRoom(msg) {
+    switch (msg.t) {
+      case 'ok':
+        if (first) show('TYPE THIS CODE ON THE SECOND TABLET', '', code);
+        else if (!canLink()) { tell({ t: 'dl-cant' }); fail('This browser does not have the direct link feature.', true); }
+        else { show('LINKING...'); startClock(); }
+        return;
+      case 'err':
+        if (msg.code === 'taken' && first) { newCode(); enterRoom(); return; }
+        fail(msg.code === 'noroom' ? 'NO TABLET IS WAITING WITH THAT CODE'
+          : msg.code === 'slow' ? 'TOO MANY TRIES. WAIT A MINUTE.' : 'THE SERVER SAID: ' + msg.code);
+        return;
+      case 'peer-join':
+        if (!first || pc) return;
+        if (!canLink()) { tell({ t: 'dl-cant' }); fail('This browser does not have the direct link feature.', true); return; }
+        show('LINKING...');
+        startClock();
+        offer();
+        return;
+      case 'dl-cant':
+        fail('The other device\'s browser does not have the direct link feature.', true);
+        return;
+      case 'dl-offer':
+        if (!first && !pc) answer(msg.sdp);
+        return;
+      case 'dl-answer':
+        if (first && pc) pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp }).then(useWaitingIce).catch(broke);
+        return;
+      case 'dl-ice':
+        theirs.push(msg.c);
+        if (pc && pc.remoteDescription && pc.remoteDescription.type) addIce(msg.c);
+        else waitingIce.push(msg.c);
+        return;
+      case 'host-left': case 'peer-leave':
+        if (!pc) fail('THE OTHER TABLET LEFT');
+        return;
+    }
+  }
+
+  // ---- making the direct link ----
+  function canLink() { return typeof RTCPeerConnection === 'function'; }
+
+  function broke(err) { fail('The browser stopped the link: ' + (err && err.message || err), true); }
+
+  function startClock() {
+    clockStart = performance.now();
+    linkTimer = setTimeout(function () {
+      fail(!pc ? 'The other device never answered.'
+        : !mine.length ? 'This browser would not say how to reach it on the wifi.'
+        : !theirs.length ? 'The other device never said how to reach it on the wifi.'
+        : 'They swapped addresses but could not reach each other within ' + LINK_WAIT_MS / 1000 + ' seconds.', true);
+    }, LINK_WAIT_MS);
+  }
+
+  function makePc() {
+    pc = new RTCPeerConnection({ iceServers: [] });
+    pc.onicecandidate = function (ev) {
+      if (!ev.candidate || !ev.candidate.candidate) return;
+      mine.push({ candidate: ev.candidate.candidate });
+      tell({ t: 'dl-ice', c: ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate });
+    };
+    // A 'failed' here can come before the other device's last address has arrived, so it does
+    // not end the check by itself unless the link had been working; the timer does.
+    pc.oniceconnectionstatechange = function () {
+      if (pc.iceConnectionState === 'failed' && linked) dropped();
+    };
+  }
+
+  function offer() {
+    try {
+      makePc();
+      useChannel(pc.createDataChannel('small'));
+      useChannel(pc.createDataChannel('pictures'));
+    } catch (e) { broke(e); return; }
+    pc.createOffer().then(function (d) {
+      return pc.setLocalDescription(d).then(function () { tell({ t: 'dl-offer', sdp: d.sdp }); });
+    }).catch(broke);
+  }
+
+  function answer(sdp) {
+    try { makePc(); } catch (e) { broke(e); return; }
+    pc.ondatachannel = function (ev) { useChannel(ev.channel); };
+    pc.setRemoteDescription({ type: 'offer', sdp: sdp }).then(function () {
+      useWaitingIce();
+      return pc.createAnswer();
+    }).then(function (d) {
+      return pc.setLocalDescription(d).then(function () { tell({ t: 'dl-answer', sdp: d.sdp }); });
+    }).catch(broke);
+  }
+
+  function addIce(c) { pc.addIceCandidate(c).catch(function () { /* one unusable address; others may work */ }); }
+  function useWaitingIce() { waitingIce.forEach(addIce); waitingIce = []; }
+
+  function useChannel(ch) {
+    ch.binaryType = 'arraybuffer';
+    if (ch.label === 'small') small = ch; else pictures = ch;
+    ch.onopen = greet;
+    ch.onclose = dropped;
+    ch.onmessage = function (ev) {
+      if (typeof ev.data !== 'string') { pictureArrived(ev.data); return; }
+      var msg = null;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      if (msg) fromLink(msg);
+    };
+    greet();
+  }
+
+  var greeted = false;
+  function greet() {
+    if (greeted || !small || !pictures || small.readyState !== 'open' || pictures.readyState !== 'open') return;
+    greeted = true;
+    say({ k: 'hi' });
+  }
+
+  function say(obj) { if (small && small.readyState === 'open') small.send(JSON.stringify(obj)); }
+
+  function dropped() {
+    if (over) return;
+    if (!linked) return;          // the timer reports it
+    over = true;
+    tidy();
+    show('DIRECT LINK: YES, BUT IT DROPPED', 'bad');
+    line(false, 'The link stayed up', 'It linked, then stopped part-way through the check.');
+    details();
+    el('dAgain').style.display = 'inline-block';
+  }
+
+  // ---- measuring it ----
+  function fromLink(msg) {
+    switch (msg.k) {
+      case 'hi': nowLinked(); return;
+      case 'ping': say({ k: 'pong', ts: msg.ts }); return;
+      case 'pong': (sending || receiving ? busyPings : quietPings).push(performance.now() - msg.ts); checkReady(); return;
+      case 'ready': otherReady = true; maybeStart(); return;
+      case 'go':                  // the other device is about to send its pictures
+        receiving = true;
+        arrivals = [];
+        receiveTimer = setTimeout(function () { picturesDone(PIC_PER_SEC * PIC_SECONDS); }, PIC_SECONDS * 1000 + PIC_WAIT_MS);
+        return;
+      case 'sent': picturesDone(msg.n); return;
+      case 'report':              // how our own pictures arrived over there
+        clearTimeout(sendTimer);
+        sending = false;
+        results.out = msg;
+        finish();
+        return;
+    }
+  }
+
+  function nowLinked() {
+    if (linked || over) return;
+    greet();                      // make sure they have heard from us too
+    linked = true;
+    clearTimeout(linkTimer);
+    linkSecs = Math.round((performance.now() - clockStart) / 100) / 10;
+    show('DIRECT LINK: YES', 'ok');
+    note.textContent = 'Now measuring it. This takes about 15 seconds...';
+    // Leave the server a moment later, so the other device has surely heard us directly.
+    setTimeout(function () {
+      if (over) return;
+      hangUp();
+      pingTimer = setInterval(function () { say({ k: 'ping', ts: performance.now() }); }, 100);
+    }, 1000);
+  }
+
+  function checkReady() {
+    if (meReady || quietPings.length < 20) return;
+    meReady = true;
+    say({ k: 'ready' });
+    maybeStart();
+  }
+
+  function maybeStart() {
+    if (first && meReady && otherReady && !results.started) { results.started = true; sendPictures(); }
+  }
+
+  function sendPictures() {
+    var total = PIC_PER_SEC * PIC_SECONDS, sent = 0, began = performance.now();
+    sending = true;
+    pictures.send(JSON.stringify({ k: 'go' }));
+    var timer = setInterval(function () {
+      if (over || pictures.readyState !== 'open') { clearInterval(timer); return; }
+      var due = Math.min(total, Math.floor((performance.now() - began) * PIC_PER_SEC / 1000));
+      while (sent < due) {
+        var pic = new ArrayBuffer(PIC_BYTES);
+        new DataView(pic).setFloat64(0, performance.now());     // when it left, by this device's clock
+        pictures.send(pic);
+        sent++;
+      }
+      if (sent < total) return;
+      clearInterval(timer);
+      pictures.send(JSON.stringify({ k: 'sent', n: total }));
+      sendTimer = setTimeout(dropped, PIC_WAIT_MS * 2);        // no report ever came back
+    }, 8);
+  }
+
+  // The two clocks do not agree, but they tick at the same speed. So the quickest picture sets
+  // the standard, and every other one is "late" by however much longer it took than that.
+  function pictureArrived(data) {
+    arrivals.push(performance.now() - new DataView(data).getFloat64(0));
+  }
+
+  function picturesDone(total) {
+    if (!receiving || over) return;
+    clearTimeout(receiveTimer);
+    receiving = false;
+    var best = Math.min.apply(null, arrivals);
+    var late = arrivals.map(function (v) { return v - best; });
+    var report = {
+      k: 'report', got: arrivals.length, of: total,
+      worst: late.length ? Math.round(Math.max.apply(null, late)) : 0,
+      end: late.length ? Math.round(middle(late.slice(-PIC_PER_SEC))) : 0
+    };
+    results.in = report;
+    say(report);
+    if (first) finish(); else sendPictures();     // first sends, then second sends, then done
+  }
+
+  function middle(values) {
+    var v = values.slice().sort(function (a, b) { return a - b; });
+    return v.length ? v[Math.floor(v.length / 2)] : 0;
+  }
+
+  function picturesLine(title, r) {
+    var ok = r.got === r.of && r.end < BEHIND_MS;
+    line(ok, title, r.got + ' of ' + r.of + ' arrived. Running ' + r.end + ' ms late at the end; worst hiccup ' + r.worst + ' ms.');
+    return ok;
+  }
+
+  function finish() {            // does nothing until the results for both directions are in
+    if (over || !results.in || !results.out) return;
+    over = true;
+    tidy();
+    var quiet = Math.round(middle(quietPings)), loaded = Math.round(middle(busyPings));
+    var fast = quiet < BEHIND_MS && loaded < BEHIND_MS;
+    line(true, 'Works without the game server', 'Linked in ' + linkSecs + ' seconds. Both tablets then hung up on the server before anything was measured.');
+    line(fast, 'Buttons would feel quick', 'There and back in ' + quiet + ' ms, or ' + loaded + ' ms while pictures are flowing.');
+    var a = picturesLine('Pictures keep up: this tablet to the other', results.out);
+    var b = picturesLine('Pictures keep up: the other to this tablet', results.in);
+    show(fast && a && b ? 'DIRECT LINK: YES' : 'DIRECT LINK: YES, BUT SLOW', fast && a && b ? 'ok' : 'bad');
+    details();
+    el('dAgain').style.display = 'inline-block';
+    describePath();
+  }
+
+  // Which of the offered addresses ended up being used.
+  function describePath() {
+    pc.getStats().then(function (stats) {
+      var pair = null;
+      stats.forEach(function (s) { if (s.type === 'candidate-pair' && s.state === 'succeeded' && s.nominated) pair = s; });
+      if (!pair) return;
+      var l = stats.get(pair.localCandidateId), r = stats.get(pair.remoteCandidateId);
+      if (l && r) details('Path used: ' + l.candidateType + ' to ' + r.candidateType + ', ' + l.protocol);
+    }).catch(function () { /* only extra detail */ });
+  }
+
+  // ---- buttons ----
+  function go() {
+    code = el('dCode').value.replace(/\D/g, '');
+    if (code.length !== 4) { el('dCode').focus(); return; }
+    first = false;
+    el('dCode').blur();           // puts the on-screen keyboard away
+    openRoom();
+  }
+  el('dMake').onclick = function () { first = true; newCode(); openRoom(); };
+  el('dGo').onclick = go;
+  el('dCode').onkeydown = function (ev) { if (ev.key === 'Enter') go(); };
+  el('dAgain').onclick = function () { location.reload(); };
 })();
 </script>
 </body>
