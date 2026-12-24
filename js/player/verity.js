@@ -137,6 +137,184 @@
     return choice;
   }
 
+  // ---------------------------------------------------------------------------
+  // Verity's Normal Voice (cheerful, overly polite vintage desktop-assistant!)
+  // Inspired by Verity's normal friendly tone — NEVER creepy or distorted!
+  // Throttled to ~every 10 seconds so it stays charming, never nonstop.
+  // Uses Web Speech API tuned bright/crisp + a tiny bandpass-filtered pixely
+  // speaker chime, with a cute retro-pixel voice cadence fallback.
+  // ---------------------------------------------------------------------------
+  var VOICE_COOLDOWN_MS = 10000;
+  var GREET_COOLDOWN_MS = 2800;
+  var lastVoiceAt = 0;
+  var cachedVoice = null;
+  var cachedVoiceLoaded = false;
+
+  function cleanForSpeech(raw) {
+    return String(raw || '')
+      .replace(/:\)/g, '')
+      .replace(/\*\s*/g, '')
+      .replace(/\bXMAS\b/gi, 'Christmas')
+      .replace(/\?\s*BOX/gi, 'question box')
+      .replace(/\bHIYA\b/gi, 'Hi-ya')
+      .replace(/\bBLUB BLUB\b/gi, 'blub blub')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function pickAssistantVoice() {
+    if (typeof window === 'undefined' || !window.speechSynthesis || !window.speechSynthesis.getVoices) return null;
+    var voices = window.speechSynthesis.getVoices();
+    if (!voices || !voices.length) return null;
+    if (cachedVoice && cachedVoiceLoaded) return cachedVoice;
+
+    // Prefer clear, upbeat, friendly virtual-assistant English voices
+    var preferred = [
+      'Google US English',
+      'Google UK English Male',
+      'Microsoft Aria',
+      'Microsoft Guy',
+      'Microsoft Jenny',
+      'Microsoft Zira',
+      'Microsoft David',
+      'Samantha',
+      'Alex',
+      'Daniel',
+      'Fred'
+    ];
+    var enVoices = voices.filter(function (v) { return /^en(-|_|$)/i.test(v.lang || ''); });
+    var pool = enVoices.length ? enVoices : voices;
+
+    for (var i = 0; i < preferred.length; i++) {
+      var target = preferred[i].toLowerCase();
+      for (var j = 0; j < pool.length; j++) {
+        if (String(pool[j].name || '').toLowerCase().indexOf(target) >= 0) {
+          cachedVoice = pool[j];
+          cachedVoiceLoaded = true;
+          return cachedVoice;
+        }
+      }
+    }
+    cachedVoice = pool[0] || null;
+    cachedVoiceLoaded = !!cachedVoice;
+    return cachedVoice;
+  }
+
+  // Keep voice list updated once the browser finishes loading voices async
+  if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.speechSynthesis.addEventListener === 'function') {
+    try {
+      window.speechSynthesis.addEventListener('voiceschanged', function () {
+        cachedVoiceLoaded = false;
+        cachedVoice = null;
+        pickAssistantVoice();
+      });
+    } catch (e) { /* ignore */ }
+  }
+
+  // Subtle cozy retro-pixel speaker chirp (bandpass 320-2600Hz, vintage desktop feel)
+  function playPixelSpeakerChirp(wordCount, fallbackTalk) {
+    var A = G.audio;
+    if (!A || A.muted || !A.ctx || !A.sfxBus) return;
+    try {
+      var ctx = A.ctx;
+      var now = ctx.currentTime;
+
+      var bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1180, now);
+      bp.Q.setValueAtTime(1.15, now);
+
+      var gain = ctx.createGain();
+      bp.connect(gain);
+      gain.connect(A.sfxBus);
+
+      if (!fallbackTalk) {
+        // Gentle friendly 2-note pixely "ping-blip" opening Verity's voice
+        var osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(660, now);
+        osc.frequency.exponentialRampToValueAtTime(988, now + 0.055);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.09, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+        osc.connect(bp);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      } else {
+        // Fallback: cheerful pixely desktop-mascot speaking cadence!
+        var syllables = Math.max(3, Math.min(7, (wordCount || 3) + 1));
+        var t = now;
+        var notes = [523, 587, 659, 698, 784, 659, 587];
+        for (var i = 0; i < syllables; i++) {
+          var dur = 0.068 + ((i % 2) ? 0.022 : 0.0);
+          var f0 = notes[(i + Math.floor(Math.random() * 2)) % notes.length];
+          var osc2 = ctx.createOscillator();
+          osc2.type = 'square';
+          osc2.frequency.setValueAtTime(f0, t);
+          osc2.frequency.linearRampToValueAtTime(f0 * (i === syllables - 1 ? 1.12 : 1.03), t + dur);
+          var sg = ctx.createGain();
+          sg.gain.setValueAtTime(0.001, t);
+          sg.gain.linearRampToValueAtTime(0.055, t + 0.01);
+          sg.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          osc2.connect(sg);
+          sg.connect(bp);
+          osc2.start(t);
+          osc2.stop(t + dur + 0.012);
+          t += dur + 0.028;
+        }
+      }
+    } catch (e) { /* ignore audio errors */ }
+  }
+
+  function stopVoice() {
+    if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') {
+      try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function speakLine(rawText, opts) {
+    opts = opts || {};
+    if (!verity.enabled && !opts.preview) return false;
+    if (G.audio && G.audio.muted) return false;
+    if (G.level && G.level.paused && !opts.preview) return false;
+
+    var text = cleanForSpeech(rawText);
+    if (!text) return false;
+
+    var now = Date.now();
+    var cooldown = opts.isGreet ? GREET_COOLDOWN_MS : (opts.cooldownMs != null ? opts.cooldownMs : VOICE_COOLDOWN_MS);
+    if (lastVoiceAt > 0 && (now - lastVoiceAt) < cooldown) return false;
+    lastVoiceAt = now;
+
+    var words = text.split(' ').length;
+    var usedSpeech = false;
+
+    if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function') {
+      try {
+        var synth = window.speechSynthesis;
+        var voice = pickAssistantVoice();
+        // Cancel any previous line so Verity never overlaps or queues up spam
+        if (synth.speaking || synth.pending) synth.cancel();
+
+        var utt = new window.SpeechSynthesisUtterance(text);
+        if (voice) utt.voice = voice;
+        utt.lang = (voice && voice.lang) ? voice.lang : 'en-US';
+        // Bright, cheerful, polite vintage desktop-assistant normal tone (subtle friendly pitch variation)
+        utt.pitch = 1.24 + (Math.random() * 0.08 - 0.04);
+        utt.rate = 1.07;
+        utt.volume = 0.78;
+        synth.speak(utt);
+        usedSpeech = true;
+      } catch (e) {
+        usedSpeech = false;
+      }
+    }
+
+    // Play subtle pixely speaker chirp alongside real voice, or full pixely cadence as fallback
+    playPixelSpeakerChirp(words, !usedSpeech);
+    return true;
+  }
+
   // Soft friendly pixel-art yellow smiley sphere (NEVER scary!)
   function drawVerity(ctx, cx, cy, opts) {
     opts = opts || {};
@@ -381,11 +559,15 @@
   function say(state, catOrText, opts) {
     if (!state) return '';
     opts = opts || {};
-    var text = LINES[catOrText] ? pickLine(catOrText) : String(catOrText);
+    var isCat = !!LINES[catOrText];
+    var text = isCat ? pickLine(catOrText) : String(catOrText);
     if (!opts.force && state.talkT > 0) return state.talkText;
     state.talkText = text;
     state.talkT = opts.duration || 2.2;
     state.happyT = Math.max(state.happyT || 0, opts.duration || 2.2);
+    if (!opts.noVoice) {
+      speakLine(text, { isGreet: catOrText === 'greet' || catOrText === 'win' });
+    }
     if (!opts.quiet && G.audio && G.audio.sfx) G.audio.sfx('coin');
     return text;
   }
@@ -417,17 +599,26 @@
     LINES: LINES,
     pickLine: pickLine,
     say: say,
+    speak: speakLine,
+    stopVoice: stopVoice,
     ensureState: ensureState,
 
     setEnabled: function (on) {
       this.enabled = !!on;
       saveEnabled(this.enabled);
+      if (!this.enabled) stopVoice();
       return this.enabled;
     },
 
     toggle: function () {
       this.enabled = !this.enabled;
       saveEnabled(this.enabled);
+      if (this.enabled) {
+        if (G.audio && G.audio.unlock) G.audio.unlock();
+        speakLine(pickLine('greet'), { preview: true, isGreet: true });
+      } else {
+        stopVoice();
+      }
       return this.enabled;
     },
 
@@ -487,6 +678,10 @@
       if (!this.enabled || p.dead) {
         st.active = false;
         st.spotBox = null;
+        return;
+      }
+      if (level.paused) {
+        stopVoice();
         return;
       }
 
@@ -616,11 +811,11 @@
         }
       }
 
-      // Sweet idle friendly chat every ~7-10s
+      // Sweet idle friendly chat every ~9-12s (voice matches ~10s pacing!)
       st.idleTimer -= dt;
       if (st.idleTimer <= 0 && st.talkT <= 0) {
-        say(st, 'idle', { duration: 2.2, quiet: true });
-        st.idleTimer = 7.0 + Math.random() * 3.5;
+        say(st, 'idle', { duration: 2.3, quiet: true });
+        st.idleTimer = 9.5 + Math.random() * 3.0;
       }
     },
 

@@ -60,6 +60,7 @@
     toggleMute: function () {
       A.muted = !A.muted;
       if (A.master) A.master.gain.value = A.muted ? 0 : 0.5;
+      if (A.muted && G.verity && G.verity.stopVoice) G.verity.stopVoice();
     },
 
     playMusic: function (name) {
